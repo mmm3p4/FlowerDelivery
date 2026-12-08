@@ -8,7 +8,6 @@ namespace FlowerDelivery.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize]
 public class BouquetsController(ApplicationDbContext context) : ControllerBase
 {
     private readonly ApplicationDbContext _context = context;

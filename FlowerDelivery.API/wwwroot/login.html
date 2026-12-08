@@ -1,0 +1,150 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Вход — FlowerDelivery</title>
+    <link rel="stylesheet" href="flowerdelivery.css">
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .login-container {
+            max-width: 420px;
+            width: 100%;
+            background: var(--fd-surface);
+            border: 1px solid var(--fd-border);
+            border-radius: 20px;
+            padding: 38px;
+            box-shadow: var(--fd-shadow);
+        }
+
+            .login-container h1 {
+                text-align: center;
+                margin-bottom: 28px;
+                color: var(--fd-pink-dark);
+            }
+
+        .links {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+            .links a {
+                color: var(--fd-pink-dark);
+                font-weight: 600;
+                text-decoration: none;
+            }
+
+                .links a:hover {
+                    text-decoration: underline;
+                }
+
+            .links p {
+                margin: 8px 0;
+                font-size: 14px;
+            }
+    </style>
+</head>
+<body>
+    <div class="login-container">
+        <h1>🌸 FlowerDelivery</h1>
+
+        <div id="message"></div>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="email">Email *</label>
+                <input type="email" id="email" placeholder="example@mail.com" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Пароль *</label>
+                <input type="password" id="password" placeholder="Введите пароль" required>
+            </div>
+
+            <button type="submit" class="btn" style="width: 100%;">Войти</button>
+        </form>
+
+        <div class="links">
+            <p>Нет аккаунта? <a href="register.html">Зарегистрироваться</a></p>
+            <p><a href="catalog.html">← Вернуться к каталогу</a></p>
+        </div>
+    </div>
+
+    <script>
+                // @ts-nocheck
+
+                // Если пользователь уже авторизован — редирект на главную
+                if (localStorage.getItem('jwtToken')) {
+                    window.location.href = 'index.html';
+                }
+
+                // Обработка формы
+                document.getElementById('loginForm').addEventListener('submit', function(e) {
+                    e.preventDefault();
+
+                    var email = document.getElementById('email').value;
+                    var password = document.getElementById('password').value;
+                    var messageDiv = document.getElementById('message');
+
+                    if (!messageDiv) return;
+                    messageDiv.innerHTML = '';
+
+                    fetch('/api/Auth/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: email, password: password })
+                    })
+                    .then(function(response) {
+                        var contentType = response.headers.get('content-type');
+
+                        if (contentType && contentType.includes('application/json')) {
+                            return response.text().then(function(text) {
+                                return { response: response, data: text ? JSON.parse(text) : null };
+                            });
+                        }
+
+                        return response.text().then(function(text) {
+                            return { response: response, data: { message: text || 'Ошибка сервера: ' + response.status } };
+                        });
+                    })
+                    .then(function(result) {
+                        var response = result.response;
+                        var data = result.data;
+
+                        if (!response.ok) {
+                            messageDiv.innerHTML = '<div class="error">' + (data && data.message ? data.message : 'Неверный email или пароль') + '</div>';
+                            return;
+                        }
+
+                        // Сохраняем токен и данные пользователя
+                        localStorage.setItem('jwtToken', data.token);
+                        localStorage.setItem('userId', data.userId);
+                        localStorage.setItem('userRole', data.role);
+                        localStorage.setItem('userEmail', data.email);
+                        localStorage.setItem('userName', data.fullName);
+
+                        messageDiv.innerHTML = '<div class="success">Вход выполнен успешно! Перенаправление...</div>';
+
+                        // Перенаправление в зависимости от роли
+                        setTimeout(function() {
+                            if (data.role === 'Courier') {
+                                window.location.href = 'courier.html';
+                            } else {
+                                window.location.href = 'index.html';
+                            }
+                        }, 1000);
+                    })
+                    .catch(function(err) {
+                        messageDiv.innerHTML = '<div class="error">Ошибка сети: ' + err.message + '</div>';
+                    });
+                });
+    </script>
+</body>
+</html>

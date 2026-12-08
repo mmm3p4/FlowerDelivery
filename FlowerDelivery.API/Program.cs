@@ -98,12 +98,11 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
-app.UseStaticFiles();
-
-app.UseAuthentication();
-app.UseAuthorization();
-
+app.UseDefaultFiles();      // 1. Ищет index.html по умолчанию
+app.UseStaticFiles();       // 2. Раздаёт статику из wwwroot
+app.UseRouting();           // 3. Маршрутизация
+app.UseAuthentication();    // 4. Аутентификация
+app.UseAuthorization();     // 5. Авторизация
 app.MapControllers();
 
 app.Run();
