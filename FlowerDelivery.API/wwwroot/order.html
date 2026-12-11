@@ -194,6 +194,39 @@
             font-size: 13px;
             margin-top: 10px;
         }
+        .order-success-message {
+            margin-top: 20px;
+            padding: 18px;
+            background: #e8f5e9;
+            border: 1px solid #81c784;
+            border-radius: 10px;
+            color: #256029;
+            text-align: center;
+        }
+
+            .order-success-message p {
+                margin: 0 0 12px;
+                font-size: 16px;
+            }
+
+            .order-success-message strong {
+                display: block;
+                padding: 12px;
+                background: #fff3cd;
+                border: 1px solid #e6c75a;
+                border-radius: 8px;
+                color: #795b00;
+                font-size: 15px;
+            }
+                .order-success-message strong a {
+                    color: #795b00;
+                    font-weight: 800;
+                    text-decoration: underline;
+                }
+
+                    .order-success-message strong a:hover {
+                        color: #a07800;
+                    }
 
         @media (max-width: 600px) {
             .order-summary {
@@ -302,6 +335,13 @@
                     style="margin-top: 20px;">
                 Подтвердить заказ
             </button>
+            <div id="orderSuccessMessage" class="order-success-message" hidden>
+                <p id="orderSuccessText"></p>
+                <strong>
+                    Для оплаты заказа перейдите в
+                    <a href="track.html">«Мои заказы»</a>.
+                </strong>
+            </div>
         </form>
     </div>
 
@@ -722,14 +762,35 @@
                             return;
                         }
 
-                        msgDiv.innerHTML =
-                            '<div class="success">' +
-                                '<strong>Заказ успешно создан!</strong><br>' +
-                                'ID заказа: ' + data.id + '<br>' +
-                                'Сумма: ' +
-                                data.totalAmount.toLocaleString('ru-RU') + ' ₽<br>' +
-                                'Статус: ' + data.status +
-                            '</div>';
+                        var statusNames = {
+                            Created: 'Создан',
+                            Paid: 'Оплачен',
+                            ReadyForDelivery: 'Готов к доставке',
+                            InDelivery: 'В доставке',
+                            Delivered: 'Доставлен',
+                            Cancelled: 'Отменён',
+                            Returned: 'Возвращён'
+                        };
+
+                        var statusText = statusNames[data.status] || data.status || 'Неизвестен';
+
+                        var successMessage = document.getElementById('orderSuccessMessage');
+                        var successText = document.getElementById('orderSuccessText');
+
+                        successText.textContent =
+                            'Заказ №' + data.id + ' успешно создан! ' +
+                            'Сумма: ' +
+                            Number(data.totalAmount).toLocaleString('ru-RU') +
+                            ' ₽. Статус: ' + statusText + '.';
+
+                        successMessage.hidden = false;
+
+                        msgDiv.innerHTML = '';
+
+                        successMessage.scrollIntoView({
+                            behavior: 'smooth',
+                            block: 'center'
+                        });
 
                         var form = document.getElementById('orderForm');
 

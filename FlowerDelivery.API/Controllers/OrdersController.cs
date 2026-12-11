@@ -133,6 +133,7 @@ public class OrdersController(
         return Ok(orders);
     }
 
+
     [HttpPost]
     [Authorize(Roles = "Client")]
     public async Task<ActionResult<OrderResponseDto>> CreateOrder(
@@ -148,10 +149,24 @@ public class OrdersController(
             });
         }
 
-        var order = await _orderService.CreateOrderAsync(dto);
+        try
+        {
+            var order = await _orderService.CreateOrderAsync(dto);
 
-        return CreatedAtAction(nameof(GetOrder), new { id = order.Id }, order);
+            return CreatedAtAction(
+                nameof(GetOrder),
+                new { id = order.Id },
+                order);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new
+            {
+                message = ex.Message
+            });
+        }
     }
+
 
     [HttpPut("{id}")]
     [Authorize(Roles = "Admin")]
