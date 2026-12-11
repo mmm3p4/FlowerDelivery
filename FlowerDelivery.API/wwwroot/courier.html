@@ -1,26 +1,23 @@
-﻿<!DOCTYPE html>
+﻿
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Панель курьера — FlowerDelivery</title>
     <link rel="stylesheet" href="flowerdelivery.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
 <body>
     <header>
         <div class="container">
             <h1>🌸 FlowerDelivery</h1>
             <nav>
-                <a href="catalog.html" class="nav-link">Каталог</a>
-                <a href="order.html" class="nav-link nav-client">Создать заказ</a>
-                <a href="track.html" class="nav-link nav-client">Мои заказы</a>
                 <a href="courier.html" class="nav-link nav-courier">Панель курьера</a>
-                <a href="orders-admin.html" class="nav-link nav-admin">Управление заказами</a>
-                <a href="login.html" class="nav-link nav-login">Войти</a>
-                <a href="register.html" class="nav-link nav-login">Регистрация</a>
+
                 <div class="user-info nav-auth">
                     <span class="user-name" id="userName"></span>
-                    <span class="user-role" id="userRole" style="display: none;"></span>
+                    <span class="user-role" id="userRole">Курьер</span>
                     <button class="btn-logout" onclick="logout()">Выйти</button>
                 </div>
             </nav>
@@ -38,63 +35,20 @@
     <script>
                 // @ts-nocheck
 
-
                 var token = localStorage.getItem('jwtToken');
                 var userId = localStorage.getItem('userId');
                 var userRole = localStorage.getItem('userRole');
                 var userName = localStorage.getItem('userName');
 
-
-                if (!token || !userId) {
+                if (!token || !userId || userRole !== 'Courier') {
                     window.location.href = 'login.html';
                 }
 
                 function updateNavigation() {
-                    var clientLinks = document.querySelectorAll('.nav-client');
-                    var courierLinks = document.querySelectorAll('.nav-courier');
-                    var adminLinks = document.querySelectorAll('.nav-admin');
-                    var loginLinks = document.querySelectorAll('.nav-login');
-                    var authElements = document.querySelectorAll('.nav-auth');
                     var userNameSpan = document.getElementById('userName');
-                    var userRoleSpan = document.getElementById('userRole');
 
-                    if (token && userRole) {
-                        loginLinks.forEach(function (el) { el.style.display = 'none'; });
-                        authElements.forEach(function (el) { el.style.display = 'flex'; });
-
-                        if (userNameSpan) { userNameSpan.textContent = userName || ''; }
-
-                        if (userRoleSpan) {
-                            if (userRole === 'Admin' || userRole === 'Courier') {
-                                var roles = { 'Courier': 'Курьер', 'Admin': 'Администратор' };
-                                userRoleSpan.textContent = roles[userRole] || userRole;
-                                userRoleSpan.style.display = 'inline-block';
-                            } else {
-                                userRoleSpan.style.display = 'none';
-                            }
-                        }
-
-                        if (userRole === 'Client') {
-                            clientLinks.forEach(function (el) { el.style.display = 'inline-block'; });
-                            courierLinks.forEach(function (el) { el.style.display = 'none'; });
-                            adminLinks.forEach(function (el) { el.style.display = 'none'; });
-                        } else if (userRole === 'Courier') {
-                            clientLinks.forEach(function (el) { el.style.display = 'none'; });
-                            courierLinks.forEach(function (el) { el.style.display = 'inline-block'; });
-                            adminLinks.forEach(function (el) { el.style.display = 'none'; });
-                        } else if (userRole === 'Admin') {
-                            clientLinks.forEach(function (el) { el.style.display = 'none'; });
-                            courierLinks.forEach(function (el) { el.style.display = 'none'; });
-                            adminLinks.forEach(function (el) { el.style.display = 'inline-block'; });
-                        }
-                    } else {
-                        loginLinks.forEach(function (el) { el.style.display = 'inline-block'; });
-                        authElements.forEach(function (el) { el.style.display = 'none'; });
-                        clientLinks.forEach(function (el) { el.style.display = 'none'; });
-                        courierLinks.forEach(function (el) { el.style.display = 'none'; });
-                        adminLinks.forEach(function (el) { el.style.display = 'none'; });
-                        if (userNameSpan) { userNameSpan.textContent = ''; }
-                        if (userRoleSpan) { userRoleSpan.style.display = 'none'; }
+                    if (userNameSpan) {
+                        userNameSpan.textContent = userName || '';
                     }
                 }
 
@@ -103,17 +57,44 @@
                     window.location.href = 'login.html';
                 }
 
+                function showMessage(message, type) {
+                    var messageDiv = document.getElementById('message');
+
+                    if (messageDiv) {
+                        messageDiv.innerHTML =
+                            '<div class="' + type + '">' + message + '</div>';
+                    }
+                }
+
+                function getStatusText(status) {
+                    var statuses = {
+                        'Created': 'Создан',
+                        'Paid': 'Оплачен',
+                        'ReadyForDelivery': 'Готов к доставке',
+                        'InDelivery': 'В доставке',
+                        'Delivered': 'Доставлен',
+                        'Cancelled': 'Отменён',
+                        'Returned': 'Возвращён'
+                    };
+
+                    return statuses[status] || 'Неизвестно';
+                }
+
                 function loadDeliveries() {
                     var deliveriesDiv = document.getElementById('deliveries');
+
                     if (!deliveriesDiv) return;
 
                     if (userRole !== 'Courier') {
-                        deliveriesDiv.innerHTML = '<div class="error">Эта страница доступна только курьерам.</div>';
+                        deliveriesDiv.innerHTML =
+                            '<div class="error">Эта страница доступна только курьерам.</div>';
                         return;
                     }
 
                     fetch('/api/Deliveries/my', {
-                        headers: { 'Authorization': 'Bearer ' + token }
+                        headers: {
+                            'Authorization': 'Bearer ' + token
+                        }
                     })
                     .then(function (response) {
                         if (response.status === 401) {
@@ -121,9 +102,11 @@
                             window.location.href = 'login.html';
                             return;
                         }
+
                         if (!response.ok) {
                             throw new Error('Ошибка загрузки: ' + response.status);
                         }
+
                         return response.text().then(function (text) {
                             return text ? JSON.parse(text) : [];
                         });
@@ -132,39 +115,92 @@
                         if (!deliveries) return;
 
                         if (deliveries.length === 0) {
-                            deliveriesDiv.innerHTML = '<p>У вас нет назначенных доставок.</p>';
+                            deliveriesDiv.innerHTML =
+                                '<p>У вас нет назначенных доставок.</p>';
                             return;
                         }
 
                         var html = '';
+
                         for (var i = 0; i < deliveries.length; i++) {
                             var d = deliveries[i];
-                            var status = (d.order && d.order.status) ? d.order.status : 'Unknown';
-                            var address = d.address || d.deliveryAddress || '—';
-                            var time = d.deliveryTime ? new Date(d.deliveryTime).toLocaleString('ru-RU') : '—';
-                            var orderId = d.orderId || '—';
-                            var orderStatus = (d.order && d.order.status) ? d.order.status : 'неизвестно';
 
-                            var buttonHtml;
+                            var order = d.order || d.Order || {};
+
+                            var orderStatus = order.status || order.Status || 'Unknown';
+
+                            var address = d.address || d.deliveryAddress || '—';
+
+                            var time = d.deliveryTime
+                                ? new Date(d.deliveryTime).toLocaleString('ru-RU')
+                                : '—';
+
+                            var orderId = d.orderId || d.OrderId || '—';
+
+                            var recipientName =
+                                order.recipientName ||
+                                order.RecipientName ||
+                                'Не указано';
+
+                            var recipientPhone =
+                                order.recipientPhone ||
+                                order.RecipientPhone ||
+                                'Не указан';
+
+                            var buttonHtml = '';
+
                             if (orderStatus === 'InDelivery') {
-                                buttonHtml = '<button class="btn" onclick="confirmDelivery(' + d.id + ')">Подтвердить доставку</button>';
+                                buttonHtml =
+                                    '<div class="delivery-actions">' +
+                                        '<button class="btn" onclick="confirmDelivery(' +
+                                            d.id + ')">' +
+                                            'Подтвердить доставку' +
+                                        '</button>' +
+                                        '<button class="btn btn-return" onclick="returnDelivery(' +
+                                            d.id + ')">' +
+                                            'Вернуть заказ' +
+                                        '</button>' +
+                                    '</div>';
                             } else {
-                                buttonHtml = '<button class="btn" disabled>Доставка завершена</button>';
+                                buttonHtml =
+                                    '<button class="btn" disabled>' +
+                                        'Доставка завершена' +
+                                    '</button>';
                             }
 
-                            html += '<div class="delivery-card status-' + status + '">' +
-                                '<h3>Доставка #' + d.id + '</h3>' +
-                                '<div class="info-row"><strong>Адрес:</strong> ' + address + '</div>' +
-                                '<div class="info-row"><strong>Время:</strong> ' + time + '</div>' +
-                                '<div class="info-row"><strong>Заказ #:</strong> ' + orderId + '</div>' +
-                                '<div class="info-row"><strong>Статус заказа:</strong> ' + orderStatus + '</div>' +
-                                buttonHtml +
-                            '</div>';
+                            html +=
+                                '<div class="delivery-card status-' + orderStatus + '">' +
+                                    '<h3>Доставка #' + d.id + '</h3>' +
+
+                                    '<div class="info-row"><strong>Получатель:</strong> ' +
+                                        recipientName + '</div>' +
+
+                                    '<div class="info-row"><strong>Телефон получателя:</strong> ' +
+                                        recipientPhone + '</div>' +
+
+                                    '<div class="info-row"><strong>Адрес:</strong> ' +
+                                        address + '</div>' +
+
+                                    '<div class="info-row"><strong>Время:</strong> ' +
+                                        time + '</div>' +
+
+                                    '<div class="info-row"><strong>Заказ #:</strong> ' +
+                                        orderId + '</div>' +
+
+                                    '<div class="info-row"><strong>Статус заказа:</strong> ' +
+                                        getStatusText(orderStatus) + '</div>' +
+
+                                    buttonHtml +
+                                '</div>';
                         }
+
                         deliveriesDiv.innerHTML = html;
                     })
                     .catch(function (err) {
-                        deliveriesDiv.innerHTML = '<div class="error">Ошибка загрузки: ' + err.message + '. Убедитесь, что API запущен.</div>';
+                        deliveriesDiv.innerHTML =
+                            '<div class="error">Ошибка загрузки: ' +
+                            err.message +
+                            '. Убедитесь, что API запущен.</div>';
                     });
                 }
 
@@ -173,7 +209,9 @@
 
                     fetch('/api/Deliveries/' + id + '/confirm', {
                         method: 'PUT',
-                        headers: { 'Authorization': 'Bearer ' + token }
+                        headers: {
+                            'Authorization': 'Bearer ' + token
+                        }
                     })
                     .then(function (response) {
                         if (response.status === 401) {
@@ -181,32 +219,116 @@
                             window.location.href = 'login.html';
                             return;
                         }
+
                         if (!response.ok) {
                             throw new Error('Ошибка подтверждения доставки');
                         }
+
                         return response.text();
                     })
-                    .then(function () {
-                        var messageDiv = document.getElementById('message');
-                        if (messageDiv) {
-                            messageDiv.innerHTML = '<div class="success">Доставка успешно подтверждена!</div>';
-                        }
+                    .then(function (result) {
+                        if (result === undefined) return;
+
+                        showMessage('Доставка успешно подтверждена!', 'success');
+
                         setTimeout(function () {
-                            var mDiv = document.getElementById('message');
-                            if (mDiv) { mDiv.innerHTML = ''; }
+                            document.getElementById('message').innerHTML = '';
                             loadDeliveries();
                         }, 1500);
                     })
                     .catch(function (err) {
-                        var messageDiv = document.getElementById('message');
-                        if (messageDiv) {
-                            messageDiv.innerHTML = '<div class="error">Ошибка: ' + err.message + '</div>';
+                        showMessage('Ошибка: ' + err.message, 'error');
+                    });
+                }
+
+                function returnDelivery(id) {
+                    if (!confirm(
+                        'Вы действительно хотите вернуть этот заказ? ' +
+                        'После возврата доставка будет завершена.'
+                    )) {
+                        return;
+                    }
+
+                    fetch('/api/Deliveries/' + id + '/return', {
+                        method: 'PUT',
+                        headers: {
+                            'Authorization': 'Bearer ' + token
                         }
+                    })
+                    .then(function (response) {
+                        if (response.status === 401) {
+                            localStorage.clear();
+                            window.location.href = 'login.html';
+                            return;
+                        }
+
+                        if (!response.ok) {
+                            return response.text().then(function (text) {
+                                var errorMessage = 'Ошибка возврата заказа';
+
+                                if (text) {
+                                    try {
+                                        var errorData = JSON.parse(text);
+                                        errorMessage = errorData.message || errorMessage;
+                                    } catch (e) {
+                                        errorMessage = text;
+                                    }
+                                }
+
+                                throw new Error(errorMessage);
+                            });
+                        }
+
+                        return response.text();
+                    })
+                    .then(function (result) {
+                        if (result === undefined) return;
+
+                        showMessage(
+                            'Заказ успешно переведён в статус «Возвращён»!',
+                            'success'
+                        );
+
+                        setTimeout(function () {
+                            document.getElementById('message').innerHTML = '';
+                            loadDeliveries();
+                        }, 1500);
+                    })
+                    .catch(function (err) {
+                        showMessage('Ошибка: ' + err.message, 'error');
                     });
                 }
 
                 updateNavigation();
                 loadDeliveries();
     </script>
+
+    <style>
+        .delivery-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn-return {
+            background: #a94442;
+            color: white;
+        }
+
+            .btn-return:hover {
+                background: #873936;
+            }
+
+        @media (max-width: 600px) {
+            .delivery-actions {
+                flex-direction: column;
+            }
+
+                .delivery-actions button {
+                    width: 100%;
+                }
+        }
+    </style>
 </body>
 </html>

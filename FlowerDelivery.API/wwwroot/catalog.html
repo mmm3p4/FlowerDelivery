@@ -1,30 +1,135 @@
-﻿<!DOCTYPE html>
-
+﻿
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Каталог букетов — FlowerDelivery</title>
     <link rel="stylesheet" href="flowerdelivery.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
+    <style>
+        .admin-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .btn-edit {
+            background: #b8863b;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+            .btn-edit:hover {
+                background: #956b2d;
+            }
+
+        .edit-form {
+            display: none;
+            margin-top: 15px;
+            padding: 15px;
+            border: 1px solid #d4af70;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+            .edit-form.active {
+                display: block;
+            }
+
+            .edit-form label {
+                display: block;
+                margin-top: 10px;
+                margin-bottom: 5px;
+                font-weight: 600;
+            }
+
+            .edit-form input,
+            .edit-form textarea {
+                width: 100%;
+                box-sizing: border-box;
+                padding: 9px;
+                border: 1px solid #ccc;
+                border-radius: 5px;
+                font: inherit;
+            }
+
+            .edit-form textarea {
+                min-height: 75px;
+                resize: vertical;
+            }
+
+        .edit-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn-save {
+            background: #4b8b58;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .btn-cancel {
+            background: #777;
+            color: white;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .admin-message {
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        @media (max-width: 600px) {
+            .edit-buttons,
+            .admin-actions {
+                flex-direction: column;
+            }
+
+                .edit-buttons button,
+                .admin-actions button {
+                    width: 100%;
+                }
+        }
+    </style>
 </head>
 <body>
     <header>
         <div class="container">
             <h1>🌸 FlowerDelivery</h1>
             <nav>
-                <a href="catalog.html" class="nav-link nav-catalog">Каталог</a>
+                <!-- Главная для администратора и клиента -->
+                <a href="index.html" class="nav-link nav-home">Главная</a>
 
-                <a href="order.html" class="nav-link nav-client">Создать заказ</a>
+                <!-- Клиент -->
                 <a href="track.html" class="nav-link nav-client">Мои заказы</a>
+                <a href="catalog.html" class="nav-link nav-client">Каталог</a>
+                <a href="order.html" class="nav-link nav-client">Создать заказ</a>
 
+                <!-- Курьер -->
                 <a href="courier.html" class="nav-link nav-courier">Панель курьера</a>
 
+                <!-- Администратор -->
                 <a href="orders-admin.html" class="nav-link nav-admin">Управление заказами</a>
-                <a href="catalog.html?mode=admin" class="nav-link nav-admin">Управление каталогом</a>
+                <a href="catalog.html" class="nav-link nav-admin">Управление каталогом</a>
 
+                <!-- Неавторизованный пользователь -->
                 <a href="login.html" class="nav-link nav-login">Войти</a>
                 <a href="register.html" class="nav-link nav-login">Регистрация</a>
 
+                <!-- Информация о пользователе -->
                 <div class="user-info nav-auth">
                     <span class="user-name" id="userName"></span>
                     <span class="user-role" id="userRole" style="display: none;"></span>
@@ -38,6 +143,7 @@
         <h2>Доступные букеты</h2>
 
         <div id="error"></div>
+        <div id="success"></div>
 
         <div class="bouquets" id="bouquets">
             <p>Загрузка...</p>
@@ -45,12 +151,12 @@
     </div>
 
     <script>
-            var token = localStorage.getItem('jwtToken');
-            var role = localStorage.getItem('userRole');
-            var userName = localStorage.getItem('userName');
+                var token = localStorage.getItem('jwtToken');
+                var role = localStorage.getItem('userRole');
+                var userName = localStorage.getItem('userName');
 
             function updateNavigation() {
-                var catalogLinks = document.querySelectorAll('.nav-catalog');
+                var homeLinks = document.querySelectorAll('.nav-home');
                 var clientLinks = document.querySelectorAll('.nav-client');
                 var courierLinks = document.querySelectorAll('.nav-courier');
                 var adminLinks = document.querySelectorAll('.nav-admin');
@@ -60,28 +166,28 @@
                 var userNameSpan = document.getElementById('userName');
                 var userRoleSpan = document.getElementById('userRole');
 
-                catalogLinks.forEach(function(el) {
+                homeLinks.forEach(function (el) {
                     el.style.display = 'none';
                 });
 
-                clientLinks.forEach(function(el) {
+                clientLinks.forEach(function (el) {
                     el.style.display = 'none';
                 });
 
-                courierLinks.forEach(function(el) {
+                courierLinks.forEach(function (el) {
                     el.style.display = 'none';
                 });
 
-                adminLinks.forEach(function(el) {
+                adminLinks.forEach(function (el) {
                     el.style.display = 'none';
                 });
 
                 if (token && role) {
-                    loginLinks.forEach(function(el) {
+                    loginLinks.forEach(function (el) {
                         el.style.display = 'none';
                     });
 
-                    authElements.forEach(function(el) {
+                    authElements.forEach(function (el) {
                         el.style.display = 'flex';
                     });
 
@@ -89,108 +195,270 @@
                         userNameSpan.textContent = userName || '';
                     }
 
-                    if (userRoleSpan) {
-                        if (role === 'Admin') {
-                            userRoleSpan.textContent = 'Администратор';
-                            userRoleSpan.style.display = 'inline-block';
-                        } else if (role === 'Courier') {
-                            userRoleSpan.textContent = 'Курьер';
-                            userRoleSpan.style.display = 'inline-block';
-                        } else {
-                            userRoleSpan.textContent = '';
-                            userRoleSpan.style.display = 'none';
-                        }
+                    if (role === 'Admin') {
+                        homeLinks.forEach(function (el) {
+                            el.style.display = 'inline-block';
+                        });
+
+                        adminLinks.forEach(function (el) {
+                            el.style.display = 'inline-block';
+                        });
+
+                        userRoleSpan.textContent = 'Администратор';
+                        userRoleSpan.style.display = 'inline-block';
                     }
 
-                    if (role === 'Client') {
-                        catalogLinks.forEach(function(el) {
+                    else if (role === 'Client') {
+                        homeLinks.forEach(function (el) {
                             el.style.display = 'inline-block';
                         });
 
-                        clientLinks.forEach(function(el) {
+                        clientLinks.forEach(function (el) {
                             el.style.display = 'inline-block';
                         });
+
+                        userRoleSpan.style.display = 'none';
                     }
 
                     else if (role === 'Courier') {
-                        courierLinks.forEach(function(el) {
-                            el.style.display = 'inline-block';
-                        });
-                    }
-
-                    else if (role === 'Admin') {
-                        catalogLinks.forEach(function(el) {
+                        courierLinks.forEach(function (el) {
                             el.style.display = 'inline-block';
                         });
 
-                        adminLinks.forEach(function(el) {
-                            el.style.display = 'inline-block';
-                        });
+                        userRoleSpan.textContent = 'Курьер';
+                        userRoleSpan.style.display = 'inline-block';
                     }
+
                 } else {
-                    loginLinks.forEach(function(el) {
+                    loginLinks.forEach(function (el) {
                         el.style.display = 'inline-block';
                     });
 
-                    authElements.forEach(function(el) {
+                    authElements.forEach(function (el) {
                         el.style.display = 'none';
                     });
                 }
             }
 
-            function logout() {
-                localStorage.clear();
-                window.location.href = 'login.html';
-            }
+                function logout() {
+                    localStorage.clear();
+                    window.location.href = 'login.html';
+                }
 
-            async function loadBouquets() {
-                try {
-                    var response = await fetch('/api/Bouquets');
+                function escapeHtml(value) {
+                    return String(value ?? '')
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;')
+                        .replace(/'/g, '&#039;');
+                }
 
-                    if (!response.ok) {
-                        throw new Error('Ошибка загрузки каталога');
-                    }
-
-                    var bouquets = await response.json();
-
-                    var container = document.getElementById('bouquets');
-
-                    if (!container) {
-                        return;
-                    }
-
-                    if (bouquets.length === 0) {
-                        container.innerHTML = '<p>Каталог пуст. Добавьте букеты через API.</p>';
-                        return;
-                    }
-
-                    container.innerHTML = bouquets.map(function(b) {
-                        return '<div class="bouquet-card">' +
-                            '<div class="bouquet-image">' +
-                                '<img src="' + (b.imagePath || '/images/placeholder.jpg') + '"' +
-                                     ' alt="' + b.name + '"' +
-                                     ' onerror="this.src=\'/images/placeholder.jpg\'">' +
-                            '</div>' +
-                            '<h3>' + b.name + '</h3>' +
-                            '<p>' + (b.description || '') + '</p>' +
-                            '<div class="price">' + b.price.toLocaleString('ru-RU') + ' ₽</div>' +
-                            '<a href="order.html?bouquetId=' + b.id + '" class="btn">Заказать</a>' +
-                        '</div>';
-                    }).join('');
-
-                } catch (err) {
+                function showMessage(message, type) {
                     var errorDiv = document.getElementById('error');
+                    var successDiv = document.getElementById('success');
 
-                    if (errorDiv) {
-                        errorDiv.innerHTML =
-                            '<div class="error">Ошибка: ' + err.message +
-                            '. Убедитесь, что API запущен.</div>';
+                    errorDiv.innerHTML = '';
+                    successDiv.innerHTML = '';
+
+                    var target = type === 'success' ? successDiv : errorDiv;
+                    var div = document.createElement('div');
+
+                    div.className = type === 'success' ? 'success' : 'error';
+                    div.textContent = message;
+
+                    target.appendChild(div);
+                }
+
+                async function loadBouquets() {
+                    try {
+                        var response = await fetch('/api/Bouquets');
+
+                        if (!response.ok) {
+                            throw new Error('Ошибка загрузки каталога');
+                        }
+
+                        var bouquets = await response.json();
+
+                        var container = document.getElementById('bouquets');
+
+                        if (!container) return;
+
+                        if (bouquets.length === 0) {
+                            container.innerHTML =
+                                '<p>Каталог пуст. Добавьте букеты через API.</p>';
+                            return;
+                        }
+
+                        container.innerHTML = bouquets.map(function(b) {
+                            var imagePath = escapeHtml(
+                                b.imagePath || '/images/placeholder.jpg'
+                            );
+
+                            var name = escapeHtml(b.name);
+                            var description = escapeHtml(b.description || '');
+                            var price = Number(b.price).toLocaleString('ru-RU');
+                            var stock = Number(b.stockQuantity ?? 0);
+
+                            var adminButtons = '';
+
+                            if (role === 'Admin') {
+                                adminButtons =
+                                    '<div class="admin-actions">' +
+                                        '<button class="btn-edit" onclick="toggleEditForm(' +
+                                            Number(b.id) + ')">' +
+                                            'Редактировать' +
+                                        '</button>' +
+                                    '</div>' +
+
+                                    '<form class="edit-form" id="edit-form-' +
+                                        Number(b.id) + '" onsubmit="saveBouquet(event, ' +
+                                        Number(b.id) + ')">' +
+
+                                        '<h3>Редактирование букета</h3>' +
+
+                                        '<label for="name-' + Number(b.id) + '">Название:</label>' +
+                                        '<input type="text" id="name-' + Number(b.id) +
+                                            '" value="' + name + '" required maxlength="150">' +
+
+                                        '<label for="description-' + Number(b.id) + '">Описание:</label>' +
+                                        '<textarea id="description-' + Number(b.id) +
+                                            '" maxlength="1000">' + description + '</textarea>' +
+
+                                        '<label for="price-' + Number(b.id) + '">Цена (₽):</label>' +
+                                        '<input type="number" id="price-' + Number(b.id) +
+                                            '" value="' + Number(b.price) +
+                                            '" min="0.01" step="0.01" required>' +
+
+                                        '<label for="stock-' + Number(b.id) + '">Количество на складе:</label>' +
+                                        '<input type="number" id="stock-' + Number(b.id) +
+                                            '" value="' + stock +
+                                            '" min="0" step="1" required>' +
+
+                                        '<label for="image-' + Number(b.id) + '">Путь к изображению:</label>' +
+                                        '<input type="text" id="image-' + Number(b.id) +
+                                            '" value="' + imagePath + '">' +
+
+                                        '<div class="edit-buttons">' +
+                                            '<button type="submit" class="btn-save">Сохранить</button>' +
+                                            '<button type="button" class="btn-cancel" ' +
+                                                'onclick="toggleEditForm(' + Number(b.id) + ')">' +
+                                                'Отмена' +
+                                            '</button>' +
+                                        '</div>' +
+                                    '</form>';
+                            }
+
+                            var orderButton = role !== 'Admin'
+                                ? '<a href="order.html?bouquetId=' + Number(b.id) +
+                                    '" class="btn">Заказать</a>'
+                                : '';
+
+                            return '<div class="bouquet-card">' +
+                                '<div class="bouquet-image">' +
+                                    '<img src="' + imagePath + '"' +
+                                        ' alt="' + name + '"' +
+                                        ' onerror="this.src=\'/images/placeholder.jpg\'">' +
+                                '</div>' +
+                                '<h3>' + name + '</h3>' +
+                                '<p>' + description + '</p>' +
+                                '<div class="price">' + price + ' ₽</div>' +
+                                '<p>На складе: ' + stock + ' шт.</p>' +
+                                orderButton +
+                                adminButtons +
+                            '</div>';
+                        }).join('');
+
+                    } catch (err) {
+                        showMessage(
+                            'Ошибка: ' + err.message +
+                            '. Убедитесь, что API запущен.',
+                            'error'
+                        );
                     }
                 }
-            }
-            updateNavigation();
-            loadBouquets();
-    </script>
 
+                function toggleEditForm(id) {
+                    var form = document.getElementById('edit-form-' + id);
+
+                    if (form) {
+                        form.classList.toggle('active');
+                    }
+                }
+
+                async function saveBouquet(event, id) {
+                    event.preventDefault();
+
+                    if (role !== 'Admin' || !token) {
+                        showMessage('Необходимо войти как администратор.', 'error');
+                        return;
+                    }
+
+                    var name = document.getElementById('name-' + id).value.trim();
+                    var description = document.getElementById('description-' + id).value.trim();
+                    var price = Number(document.getElementById('price-' + id).value);
+                    var stockQuantity = Number(document.getElementById('stock-' + id).value);
+                    var imagePath = document.getElementById('image-' + id).value.trim();
+
+                    if (!name) {
+                        showMessage('Введите название букета.', 'error');
+                        return;
+                    }
+
+                    if (!Number.isFinite(price) || price <= 0) {
+                        showMessage('Цена должна быть больше нуля.', 'error');
+                        return;
+                    }
+
+                    if (!Number.isInteger(stockQuantity) || stockQuantity < 0) {
+                        showMessage('Количество на складе должно быть целым числом не меньше нуля.', 'error');
+                        return;
+                    }
+
+                    var bouquet = {
+                        name: name,
+                        description: description,
+                        price: price,
+                        stockQuantity: stockQuantity,
+                        imagePath: imagePath
+                    };
+
+                    try {
+                        var response = await fetch('/api/Bouquets/' + id, {
+                            method: 'PUT',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': 'Bearer ' + token
+                            },
+                            body: JSON.stringify(bouquet)
+                        });
+
+                        if (response.status === 401) {
+                            localStorage.clear();
+                            window.location.href = 'login.html';
+                            return;
+                        }
+
+                        if (response.status === 403) {
+                            throw new Error('Недостаточно прав для редактирования букета.');
+                        }
+
+                        if (!response.ok) {
+                            var errorText = await response.text();
+                            throw new Error(errorText || 'Не удалось сохранить изменения.');
+                        }
+
+                        showMessage('Букет успешно обновлён!', 'success');
+
+                        await loadBouquets();
+
+                    } catch (err) {
+                        showMessage('Ошибка: ' + err.message, 'error');
+                    }
+                }
+
+                updateNavigation();
+                loadBouquets();
+    </script>
 </body>
 </html>

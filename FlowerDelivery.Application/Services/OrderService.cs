@@ -1,4 +1,5 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿
+using Microsoft.EntityFrameworkCore;
 using FlowerDelivery.Domain.Entities;
 using FlowerDelivery.Infrastructure;
 using FlowerDelivery.Application.DTOs;
@@ -8,7 +9,6 @@ namespace FlowerDelivery.Application.Services;
 public class OrderService(ApplicationDbContext context)
 {
     private readonly ApplicationDbContext _context = context;
-
 
     public async Task<OrderResponseDto> CreateOrderAsync(CreateOrderDto dto)
     {
@@ -128,7 +128,6 @@ public class OrderService(ApplicationDbContext context)
                 $"Заказ с ID {order.Id} не найден после создания");
     }
 
-
     public async Task<OrderResponseDto?> GetOrderByIdAsync(int id)
     {
         var order = await _context.Orders
@@ -153,6 +152,7 @@ public class OrderService(ApplicationDbContext context)
             .Include(o => o.Items)
                 .ThenInclude(i => i.Bouquet)
             .Include(o => o.Delivery)
+                .ThenInclude(d => d!.Courier)
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
 
@@ -168,11 +168,11 @@ public class OrderService(ApplicationDbContext context)
         if (order == null)
             return null;
 
-
         if (order.Status == OrderStatus.InDelivery ||
             order.Status == OrderStatus.Delivered)
         {
-            throw new Exception("Нельзя изменить заказ, который уже передан в доставку или доставлен");
+            throw new Exception(
+                "Нельзя изменить заказ, который уже передан в доставку или доставлен");
         }
 
         if (dto.RecipientName != null)
@@ -187,7 +187,10 @@ public class OrderService(ApplicationDbContext context)
                 order.Delivery.Address = dto.DeliveryAddress;
 
             if (dto.DeliveryTime.HasValue)
-                order.Delivery.DeliveryTime = DateTime.SpecifyKind(dto.DeliveryTime.Value, DateTimeKind.Utc);
+            {
+                order.Delivery.DeliveryTime = DateTime.SpecifyKind(
+                    dto.DeliveryTime.Value, DateTimeKind.Utc);
+            }
         }
 
         await _context.SaveChangesAsync();
@@ -206,7 +209,9 @@ public class OrderService(ApplicationDbContext context)
 
         if (order.Status != OrderStatus.Created)
         {
-            throw new InvalidOperationException($"Нельзя оплатить заказ со статусом {order.Status}. Заказ должен быть в статусе Created");
+            throw new InvalidOperationException(
+                $"Нельзя оплатить заказ со статусом {order.Status}. " +
+                "Заказ должен быть в статусе Created");
         }
 
         order.Status = OrderStatus.Paid;
@@ -224,10 +229,11 @@ public class OrderService(ApplicationDbContext context)
         if (order == null)
             return null;
 
-
         if (order.Status != OrderStatus.Paid)
         {
-            throw new InvalidOperationException($"Нельзя подготовить заказ со статусом {order.Status}. Заказ должен быть в статусе Paid");
+            throw new InvalidOperationException(
+                $"Нельзя подготовить заказ со статусом {order.Status}. " +
+                "Заказ должен быть в статусе Paid");
         }
 
         order.Status = OrderStatus.ReadyForDelivery;
@@ -238,6 +244,8 @@ public class OrderService(ApplicationDbContext context)
 
     private OrderResponseDto MapToResponseDto(Order order)
     {
+        var courier = order.Delivery?.Courier;
+
         return new OrderResponseDto
         {
             Id = order.Id,
@@ -247,14 +255,16 @@ public class OrderService(ApplicationDbContext context)
             RecipientName = order.RecipientName,
             RecipientPhone = order.RecipientPhone,
             ClientId = order.ClientId,
+
             ClientFullName = order.Client == null
-            ? string.Empty
-            : string.Join(" ", new[]
-            {
-                order.Client.LastName,
-                order.Client.FirstName,
-                order.Client.MiddleName
-            }.Where(name => !string.IsNullOrWhiteSpace(name))),
+                ? string.Empty
+                : string.Join(" ", new[]
+                {
+                    order.Client.LastName,
+                    order.Client.FirstName,
+                    order.Client.MiddleName
+                }.Where(name => !string.IsNullOrWhiteSpace(name))),
+
             Items = [.. order.Items.Select(i => new OrderItemResponseDto
             {
                 BouquetId = i.BouquetId,
@@ -262,13 +272,27 @@ public class OrderService(ApplicationDbContext context)
                 Quantity = i.Quantity,
                 Price = i.Price
             })],
-            Delivery = order.Delivery != null ? new DeliveryResponseDto
-            {
-                Id = order.Delivery.Id,
-                Address = order.Delivery.Address,
-                DeliveryTime = order.Delivery.DeliveryTime,
-                CourierId = order.Delivery.CourierId
-            } : null
+
+            Delivery = order.Delivery != null
+                ? new DeliveryResponseDto
+                {
+                    Id = order.Delivery.Id,
+                    Address = order.Delivery.Address,
+                    DeliveryTime = order.Delivery.DeliveryTime,
+                    CourierId = order.Delivery.CourierId,
+
+                    CourierName = courier == null
+                        ? null
+                        : string.Join(" ", new[]
+                        {
+                            courier.LastName,
+                            courier.FirstName,
+                            courier.MiddleName
+                        }.Where(name => !string.IsNullOrWhiteSpace(name))),
+
+                    CourierPhone = courier?.Phone
+                }
+                : null
         };
     }
 }

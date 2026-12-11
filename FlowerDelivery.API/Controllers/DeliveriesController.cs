@@ -32,6 +32,28 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
         return Ok(deliveries);
     }
 
+    [HttpGet("free-couriers")]
+    [Authorize(Roles = "Admin")]
+    public async Task<IActionResult> GetFreeCouriers()
+    {
+        var couriers = await _context.Couriers
+            .AsNoTracking()
+            .Where(c => c.Status == CourierStatus.Free)
+            .OrderBy(c => c.LastName)
+            .ThenBy(c => c.FirstName)
+            .Select(c => new
+            {
+                id = c.Id,
+                firstName = c.FirstName,
+                lastName = c.LastName,
+                middleName = c.MiddleName,
+                phone = c.Phone
+            })
+            .ToListAsync();
+
+        return Ok(couriers);
+    }
+
     [HttpGet("my")]
     [Authorize(Roles = "Courier")]
     public async Task<ActionResult<List<Delivery>>> GetMyDeliveries()

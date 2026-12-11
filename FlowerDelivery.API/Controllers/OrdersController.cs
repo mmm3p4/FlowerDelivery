@@ -1,4 +1,5 @@
-﻿using FlowerDelivery.Application.DTOs;
+﻿
+using FlowerDelivery.Application.DTOs;
 using FlowerDelivery.Application.Services;
 using FlowerDelivery.Domain.Entities;
 using FlowerDelivery.Infrastructure;
@@ -12,12 +13,16 @@ namespace FlowerDelivery.API.Controllers;
 [ApiController]
 [Route("api/[controller]")]
 [Authorize]
-public class OrdersController(OrderService orderService, ApplicationDbContext context) : ControllerBase
+public class OrdersController(
+    OrderService orderService,
+    ApplicationDbContext context) : ControllerBase
 {
     private readonly OrderService _orderService = orderService;
     private readonly ApplicationDbContext _context = context;
 
-    private int GetCurrentUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+    private int GetCurrentUserId() =>
+        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+
     private bool IsAdmin() => User.IsInRole("Admin");
 
     [HttpGet]
@@ -30,40 +35,62 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
                 .Include(o => o.Items)
                     .ThenInclude(i => i.Bouquet)
                 .Include(o => o.Delivery)
+                    .ThenInclude(d => d!.Courier)
                 .OrderByDescending(o => o.CreatedAt)
                 .ToListAsync();
 
-            var result = orders.Select(o => new OrderResponseDto
+            var result = orders.Select(o =>
             {
-                Id = o.Id,
-                CreatedAt = o.CreatedAt,
-                Status = o.Status.ToString(),
-                TotalAmount = o.TotalAmount,
-                RecipientName = o.RecipientName,
-                RecipientPhone = o.RecipientPhone,
-                ClientId = o.ClientId,
-                ClientFullName = string.Join(" ", new[]
-                {
-                o.Client.LastName,
-                o.Client.FirstName,
-                o.Client.MiddleName
-            }.Where(name => !string.IsNullOrWhiteSpace(name))),
+                var courier = o.Delivery?.Courier;
 
-                Items = o.Items.Select(i => new OrderItemResponseDto
+                return new OrderResponseDto
                 {
-                    BouquetId = i.BouquetId,
-                    BouquetName = i.Bouquet.Name,
-                    Quantity = i.Quantity,
-                    Price = i.Price
-                }).ToList(),
+                    Id = o.Id,
+                    CreatedAt = o.CreatedAt,
+                    Status = o.Status.ToString(),
+                    TotalAmount = o.TotalAmount,
+                    RecipientName = o.RecipientName,
+                    RecipientPhone = o.RecipientPhone,
+                    ClientId = o.ClientId,
 
-                Delivery = o.Delivery != null ? new DeliveryResponseDto
-                {
-                    Id = o.Delivery.Id,
-                    Address = o.Delivery.Address,
-                    DeliveryTime = o.Delivery.DeliveryTime,
-                    CourierId = o.Delivery.CourierId
-                } : null
+                    ClientFullName = o.Client == null
+                        ? string.Empty
+                        : string.Join(" ", new[]
+                        {
+                            o.Client.LastName,
+                            o.Client.FirstName,
+                            o.Client.MiddleName
+                        }.Where(name => !string.IsNullOrWhiteSpace(name))),
+
+                    Items = o.Items.Select(i => new OrderItemResponseDto
+                    {
+                        BouquetId = i.BouquetId,
+                        BouquetName = i.Bouquet.Name,
+                        Quantity = i.Quantity,
+                        Price = i.Price
+                    }).ToList(),
+
+                    Delivery = o.Delivery != null
+                        ? new DeliveryResponseDto
+                        {
+                            Id = o.Delivery.Id,
+                            Address = o.Delivery.Address,
+                            DeliveryTime = o.Delivery.DeliveryTime,
+                            CourierId = o.Delivery.CourierId,
+
+                            CourierName = courier == null
+                                ? null
+                                : string.Join(" ", new[]
+                                {
+                                    courier.LastName,
+                                    courier.FirstName,
+                                    courier.MiddleName
+                                }.Where(name => !string.IsNullOrWhiteSpace(name))),
+
+                            CourierPhone = courier?.Phone
+                        }
+                        : null
+                };
             }).ToList();
 
             return Ok(result);
@@ -71,6 +98,7 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
 
         var clientId = GetCurrentUserId();
         var clientOrders = await _orderService.GetOrdersByClientIdAsync(clientId);
+
         return Ok(clientOrders);
     }
 
@@ -101,18 +129,23 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
         }
 
         var orders = await _orderService.GetOrdersByClientIdAsync(clientId);
+
         return Ok(orders);
     }
 
     [HttpPost]
     [Authorize(Roles = "Client")]
-    public async Task<ActionResult<OrderResponseDto>> CreateOrder([FromBody] CreateOrderDto dto)
+    public async Task<ActionResult<OrderResponseDto>> CreateOrder(
+        [FromBody] CreateOrderDto dto)
     {
         var userId = GetCurrentUserId();
 
         if (dto.ClientId != userId)
         {
-            return StatusCode(403, new { message = "Нельзя создать заказ от имени другого пользователя" });
+            return StatusCode(403, new
+            {
+                message = "Нельзя создать заказ от имени другого пользователя"
+            });
         }
 
         var order = await _orderService.CreateOrderAsync(dto);
@@ -141,7 +174,6 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
         }
     }
 
-
     [HttpDelete("{id}")]
     public async Task<IActionResult> CancelOrder(int id)
     {
@@ -160,7 +192,6 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
             return Forbid();
         }
 
-        // Отменять можно только ещё не доставленные заказы
         if (order.Status is not (
             OrderStatus.Created or
             OrderStatus.Paid or
@@ -190,23 +221,34 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
         return Ok(new { message = "Заказ успешно отменён" });
     }
 
-
     [HttpPost("{id}/pay")]
     [Authorize(Roles = "Client,Admin")]
     public async Task<IActionResult> PayOrder(int id)
     {
         var order = await _orderService.GetOrderByIdAsync(id);
-        if (order == null) return NotFound(new { message = "Заказ не найден" });
+
+        if (order == null)
+        {
+            return NotFound(new { message = "Заказ не найден" });
+        }
 
         if (!IsAdmin() && order.ClientId != GetCurrentUserId())
         {
-            return StatusCode(403, new { message = "Нельзя оплатить чужой заказ" });
+            return StatusCode(403, new
+            {
+                message = "Нельзя оплатить чужой заказ"
+            });
         }
 
         try
         {
             var paidOrder = await _orderService.PayOrderAsync(id);
-            return Ok(new { message = "Заказ оплачен", order = paidOrder });
+
+            return Ok(new
+            {
+                message = "Заказ оплачен",
+                order = paidOrder
+            });
         }
         catch (InvalidOperationException ex)
         {
@@ -227,7 +269,11 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
                 return NotFound(new { message = "Заказ не найден" });
             }
 
-            return Ok(new { message = "Заказ готов к доставке", order });
+            return Ok(new
+            {
+                message = "Заказ готов к доставке",
+                order
+            });
         }
         catch (InvalidOperationException ex)
         {

@@ -1,4 +1,5 @@
-﻿namespace FlowerDelivery.Application.DTOs;
+﻿
+namespace FlowerDelivery.Application.DTOs;
 
 public class OrderResponseDto
 {
@@ -28,4 +29,7 @@ public class DeliveryResponseDto
     public string Address { get; set; } = string.Empty;
     public DateTime DeliveryTime { get; set; }
     public int? CourierId { get; set; }
+
+    public string? CourierName { get; set; }
+    public string? CourierPhone { get; set; }
 }

@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Мои заказы — FlowerDelivery</title>
     <link rel="stylesheet" href="flowerdelivery.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
     <style>
         .filters {
@@ -213,6 +214,7 @@
             .btn-cancel:hover {
                 background: #a04e57;
             }
+
         .btn-pay {
             background: var(--fd-pink);
             color: white;
@@ -227,6 +229,7 @@
                 opacity: 0.6;
                 cursor: not-allowed;
             }
+
         .empty-state {
             text-align: center;
             padding: 60px 20px;
@@ -287,11 +290,17 @@
         <div class="container">
             <h1>🌸 FlowerDelivery</h1>
             <nav>
-                <a href="catalog.html" class="nav-link">Каталог</a>
-                <a href="order.html" class="nav-link nav-client">Создать заказ</a>
+                <a href="index.html" class="nav-link nav-home">Главная</a>
+
                 <a href="track.html" class="nav-link nav-client">Мои заказы</a>
+                <a href="catalog.html" class="nav-link nav-client">Каталог</a>
+                <a href="order.html" class="nav-link nav-client">Создать заказ</a>
+
                 <a href="courier.html" class="nav-link nav-courier">Панель курьера</a>
+
                 <a href="orders-admin.html" class="nav-link nav-admin">Управление заказами</a>
+                <a href="catalog.html" class="nav-link nav-admin">Управление каталогом</a>
+
                 <a href="login.html" class="nav-link nav-login">Войти</a>
                 <a href="register.html" class="nav-link nav-login">Регистрация</a>
 
@@ -329,11 +338,12 @@
             var userRole = localStorage.getItem('userRole');
             var userName = localStorage.getItem('userName');
 
-            if (!token || !userRole) {
+            if (!token || userRole !== 'Client') {
                 window.location.href = 'login.html';
             }
 
             function updateNavigation() {
+                var homeLinks = document.querySelectorAll('.nav-home');
                 var clientLinks = document.querySelectorAll('.nav-client');
                 var courierLinks = document.querySelectorAll('.nav-courier');
                 var adminLinks = document.querySelectorAll('.nav-admin');
@@ -343,12 +353,17 @@
                 var userNameSpan = document.getElementById('userName');
                 var userRoleSpan = document.getElementById('userRole');
 
+                homeLinks.forEach(function (el) { el.style.display = 'none'; });
+                clientLinks.forEach(function (el) { el.style.display = 'none'; });
+                courierLinks.forEach(function (el) { el.style.display = 'none'; });
+                adminLinks.forEach(function (el) { el.style.display = 'none'; });
+
                 if (token && userRole) {
-                    loginLinks.forEach(function(el) {
+                    loginLinks.forEach(function (el) {
                         el.style.display = 'none';
                     });
 
-                    authElements.forEach(function(el) {
+                    authElements.forEach(function (el) {
                         el.style.display = 'flex';
                     });
 
@@ -357,41 +372,44 @@
                     }
 
                     if (userRoleSpan) {
-                        if (userRole === 'Admin' || userRole === 'Courier') {
-                            var roles = {
-                                'Courier': 'Курьер',
-                                'Admin': 'Администратор'
-                            };
-
-                            userRoleSpan.textContent = roles[userRole] || userRole;
+                        if (userRole === 'Admin') {
+                            userRoleSpan.textContent = 'Администратор';
+                            userRoleSpan.style.display = 'inline-block';
+                        } else if (userRole === 'Courier') {
+                            userRoleSpan.textContent = 'Курьер';
                             userRoleSpan.style.display = 'inline-block';
                         } else {
                             userRoleSpan.style.display = 'none';
                         }
                     }
 
-                    if (userRole === 'Client') {
-                        clientLinks.forEach(function(el) { el.style.display = 'inline-block'; });
-                        courierLinks.forEach(function(el) { el.style.display = 'none'; });
-                        adminLinks.forEach(function(el) { el.style.display = 'none'; });
+                    if (userRole === 'Admin') {
+                        homeLinks.forEach(function (el) {
+                            el.style.display = 'inline-block';
+                        });
+                        adminLinks.forEach(function (el) {
+                            el.style.display = 'inline-block';
+                        });
+                    } else if (userRole === 'Client') {
+                        homeLinks.forEach(function (el) {
+                            el.style.display = 'inline-block';
+                        });
+                        clientLinks.forEach(function (el) {
+                            el.style.display = 'inline-block';
+                        });
                     } else if (userRole === 'Courier') {
-                        clientLinks.forEach(function(el) { el.style.display = 'none'; });
-                        courierLinks.forEach(function(el) { el.style.display = 'inline-block'; });
-                        adminLinks.forEach(function(el) { el.style.display = 'none'; });
-                    } else if (userRole === 'Admin') {
-                        clientLinks.forEach(function(el) { el.style.display = 'none'; });
-                        courierLinks.forEach(function(el) { el.style.display = 'none'; });
-                        adminLinks.forEach(function(el) { el.style.display = 'inline-block'; });
+                        courierLinks.forEach(function (el) {
+                            el.style.display = 'inline-block';
+                        });
                     }
                 } else {
-                    loginLinks.forEach(function(el) { el.style.display = 'inline-block'; });
-                    authElements.forEach(function(el) { el.style.display = 'none'; });
-                    clientLinks.forEach(function(el) { el.style.display = 'none'; });
-                    courierLinks.forEach(function(el) { el.style.display = 'none'; });
-                    adminLinks.forEach(function(el) { el.style.display = 'none'; });
+                    loginLinks.forEach(function (el) {
+                        el.style.display = 'inline-block';
+                    });
 
-                    if (userNameSpan) userNameSpan.textContent = '';
-                    if (userRoleSpan) userRoleSpan.style.display = 'none';
+                    authElements.forEach(function (el) {
+                        el.style.display = 'none';
+                    });
                 }
             }
 

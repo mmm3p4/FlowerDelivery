@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Вход — FlowerDelivery</title>
     <link rel="stylesheet" href="flowerdelivery.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <style>
         body {
             display: flex;
@@ -80,12 +81,10 @@
     <script>
                 // @ts-nocheck
 
-                // Если пользователь уже авторизован — редирект на главную
                 if (localStorage.getItem('jwtToken')) {
                     window.location.href = 'index.html';
                 }
 
-                // Обработка формы
                 document.getElementById('loginForm').addEventListener('submit', function(e) {
                     e.preventDefault();
 
@@ -123,7 +122,6 @@
                             return;
                         }
 
-                        // Сохраняем токен и данные пользователя
                         localStorage.setItem('jwtToken', data.token);
                         localStorage.setItem('userId', data.userId);
                         localStorage.setItem('userRole', data.role);
@@ -132,7 +130,6 @@
 
                         messageDiv.innerHTML = '<div class="success">Вход выполнен успешно! Перенаправление...</div>';
 
-                        // Перенаправление в зависимости от роли
                         setTimeout(function() {
                             if (data.role === 'Courier') {
                                 window.location.href = 'courier.html';
