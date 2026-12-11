@@ -9,34 +9,70 @@ public class OrderService(ApplicationDbContext context)
 {
     private readonly ApplicationDbContext _context = context;
 
+
     public async Task<OrderResponseDto> CreateOrderAsync(CreateOrderDto dto)
     {
         if (dto.DeliveryTime <= DateTime.UtcNow)
         {
-            throw new InvalidOperationException("Время доставки должно быть в будущем");
+            throw new InvalidOperationException(
+                "Время доставки должно быть в будущем");
         }
 
-        var client = await _context.Clients.FindAsync(dto.ClientId) ?? throw new InvalidOperationException($"Клиент с ID {dto.ClientId} не найден");
-        var bouquetIds = dto.Items.Select(i => i.BouquetId).Distinct().ToList();
+        if (dto.Items == null || dto.Items.Count == 0)
+        {
+            throw new InvalidOperationException(
+                "Заказ должен содержать хотя бы один букет");
+        }
+
+        if (dto.Items.Any(i => i.Quantity <= 0))
+        {
+            throw new InvalidOperationException(
+                "Количество букетов должно быть больше нуля");
+        }
+
+        var client = await _context.Clients.FindAsync(dto.ClientId);
+
+        if (client == null)
+        {
+            throw new InvalidOperationException(
+                $"Клиент с ID {dto.ClientId} не найден");
+        }
+
+        var groupedItems = dto.Items
+            .GroupBy(i => i.BouquetId)
+            .Select(g => new
+            {
+                BouquetId = g.Key,
+                Quantity = g.Sum(i => i.Quantity)
+            })
+            .ToList();
+
+        var bouquetIds = groupedItems.Select(i => i.BouquetId).ToList();
+
         var bouquets = await _context.Bouquets
             .Where(b => bouquetIds.Contains(b.Id))
-            .ToListAsync();
+            .ToDictionaryAsync(b => b.Id);
 
         if (bouquets.Count != bouquetIds.Count)
         {
-            var foundIds = bouquets.Select(b => b.Id).ToList();
-            var missingIds = bouquetIds.Where(id => !foundIds.Contains(id)).ToList();
-            throw new InvalidOperationException($"Букеты с ID {string.Join(", ", missingIds)} не найдены");
+            var missingIds = bouquetIds
+                .Where(id => !bouquets.ContainsKey(id))
+                .ToList();
+
+            throw new InvalidOperationException(
+                $"Букеты с ID {string.Join(", ", missingIds)} не найдены");
         }
 
-        foreach (var item in dto.Items)
+        foreach (var item in groupedItems)
         {
-            var bouquet = bouquets.First(b => b.Id == item.BouquetId);
+            var bouquet = bouquets[item.BouquetId];
+
             if (bouquet.StockQuantity < item.Quantity)
             {
                 throw new InvalidOperationException(
                     $"Недостаточно букета '{bouquet.Name}' на складе. " +
-                    $"Доступно: {bouquet.StockQuantity}, запрошено: {item.Quantity}");
+                    $"Доступно: {bouquet.StockQuantity}, " +
+                    $"запрошено: {item.Quantity}");
             }
         }
 
@@ -51,18 +87,25 @@ public class OrderService(ApplicationDbContext context)
         };
 
         decimal totalAmount = 0;
+
         foreach (var item in dto.Items)
         {
-            var bouquet = bouquets.First(b => b.Id == item.BouquetId);
+            var bouquet = bouquets[item.BouquetId];
+
             var orderItem = new OrderItem
             {
                 BouquetId = bouquet.Id,
                 Quantity = item.Quantity,
                 Price = bouquet.Price * item.Quantity
             };
+
             order.Items.Add(orderItem);
             totalAmount += orderItem.Price;
-            bouquet.StockQuantity -= item.Quantity;
+        }
+
+        foreach (var item in groupedItems)
+        {
+            bouquets[item.BouquetId].StockQuantity -= item.Quantity;
         }
 
         order.TotalAmount = totalAmount;
@@ -70,21 +113,26 @@ public class OrderService(ApplicationDbContext context)
         var delivery = new Delivery
         {
             Address = dto.DeliveryAddress,
-            DeliveryTime = DateTime.SpecifyKind(dto.DeliveryTime, DateTimeKind.Utc),
+            DeliveryTime = DateTime.SpecifyKind(
+                dto.DeliveryTime, DateTimeKind.Utc),
             Order = order
         };
 
         _context.Deliveries.Add(delivery);
         _context.Orders.Add(order);
+
         await _context.SaveChangesAsync();
 
         return await GetOrderByIdAsync(order.Id)
-    ?? throw new InvalidOperationException($"Заказ с ID {order.Id} не найден после создания");
+            ?? throw new InvalidOperationException(
+                $"Заказ с ID {order.Id} не найден после создания");
     }
+
 
     public async Task<OrderResponseDto?> GetOrderByIdAsync(int id)
     {
         var order = await _context.Orders
+            .Include(o => o.Client)
             .Include(o => o.Items)
                 .ThenInclude(i => i.Bouquet)
             .Include(o => o.Delivery)
@@ -101,6 +149,7 @@ public class OrderService(ApplicationDbContext context)
     {
         var orders = await _context.Orders
             .Where(o => o.ClientId == clientId)
+            .Include(o => o.Client)
             .Include(o => o.Items)
                 .ThenInclude(i => i.Bouquet)
             .Include(o => o.Delivery)
@@ -198,6 +247,14 @@ public class OrderService(ApplicationDbContext context)
             RecipientName = order.RecipientName,
             RecipientPhone = order.RecipientPhone,
             ClientId = order.ClientId,
+            ClientFullName = order.Client == null
+            ? string.Empty
+            : string.Join(" ", new[]
+            {
+                order.Client.LastName,
+                order.Client.FirstName,
+                order.Client.MiddleName
+            }.Where(name => !string.IsNullOrWhiteSpace(name))),
             Items = [.. order.Items.Select(i => new OrderItemResponseDto
             {
                 BouquetId = i.BouquetId,

@@ -26,13 +26,47 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
         if (IsAdmin())
         {
             var orders = await _context.Orders
-                .Include(o => o.Items).ThenInclude(i => i.Bouquet)
+                .Include(o => o.Client)
+                .Include(o => o.Items)
+                    .ThenInclude(i => i.Bouquet)
                 .Include(o => o.Delivery)
                 .OrderByDescending(o => o.CreatedAt)
                 .ToListAsync();
 
+            var result = orders.Select(o => new OrderResponseDto
+            {
+                Id = o.Id,
+                CreatedAt = o.CreatedAt,
+                Status = o.Status.ToString(),
+                TotalAmount = o.TotalAmount,
+                RecipientName = o.RecipientName,
+                RecipientPhone = o.RecipientPhone,
+                ClientId = o.ClientId,
+                ClientFullName = string.Join(" ", new[]
+                {
+                o.Client.LastName,
+                o.Client.FirstName,
+                o.Client.MiddleName
+            }.Where(name => !string.IsNullOrWhiteSpace(name))),
 
-            return Ok(orders);
+                Items = o.Items.Select(i => new OrderItemResponseDto
+                {
+                    BouquetId = i.BouquetId,
+                    BouquetName = i.Bouquet.Name,
+                    Quantity = i.Quantity,
+                    Price = i.Price
+                }).ToList(),
+
+                Delivery = o.Delivery != null ? new DeliveryResponseDto
+                {
+                    Id = o.Delivery.Id,
+                    Address = o.Delivery.Address,
+                    DeliveryTime = o.Delivery.DeliveryTime,
+                    CourierId = o.Delivery.CourierId
+                } : null
+            }).ToList();
+
+            return Ok(result);
         }
 
         var clientId = GetCurrentUserId();
@@ -107,6 +141,7 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
         }
     }
 
+
     [HttpDelete("{id}")]
     public async Task<IActionResult> CancelOrder(int id)
     {
@@ -122,17 +157,26 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
 
         if (!IsAdmin() && order.ClientId != GetCurrentUserId())
         {
-            return StatusCode(403,new { message = "Нельзя отменить чужой заказ" });
+            return Forbid();
         }
 
-        if (order.Status == OrderStatus.InDelivery || order.Status == OrderStatus.Delivered)
+        // Отменять можно только ещё не доставленные заказы
+        if (order.Status is not (
+            OrderStatus.Created or
+            OrderStatus.Paid or
+            OrderStatus.ReadyForDelivery))
         {
-            return BadRequest(new { message = "Нельзя отменить заказ, который уже в доставке или доставлен" });
+            return BadRequest(new
+            {
+                message = "Нельзя отменить заказ с текущим статусом"
+            });
         }
 
         foreach (var item in order.Items)
         {
-            var bouquet = await _context.Bouquets.FindAsync(item.BouquetId);
+            var bouquet = await _context.Bouquets
+                .FirstOrDefaultAsync(b => b.Id == item.BouquetId);
+
             if (bouquet != null)
             {
                 bouquet.StockQuantity += item.Quantity;
@@ -140,10 +184,12 @@ public class OrdersController(OrderService orderService, ApplicationDbContext co
         }
 
         order.Status = OrderStatus.Cancelled;
+
         await _context.SaveChangesAsync();
 
-        return Ok(new { message = "Заказ отменён", orderId = id });
+        return Ok(new { message = "Заказ успешно отменён" });
     }
+
 
     [HttpPost("{id}/pay")]
     [Authorize(Roles = "Client,Admin")]

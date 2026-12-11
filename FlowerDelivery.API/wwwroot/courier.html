@@ -38,18 +38,17 @@
     <script>
                 // @ts-nocheck
 
-                // ===== ПЕРЕМЕННЫЕ =====
+
                 var token = localStorage.getItem('jwtToken');
                 var userId = localStorage.getItem('userId');
                 var userRole = localStorage.getItem('userRole');
                 var userName = localStorage.getItem('userName');
 
-                // ===== ПРОВЕРКА АВТОРИЗАЦИИ =====
+
                 if (!token || !userId) {
                     window.location.href = 'login.html';
                 }
 
-                // ===== УМНАЯ НАВИГАЦИЯ =====
                 function updateNavigation() {
                     var clientLinks = document.querySelectorAll('.nav-client');
                     var courierLinks = document.querySelectorAll('.nav-courier');
@@ -104,7 +103,6 @@
                     window.location.href = 'login.html';
                 }
 
-                // ===== ЗАГРУЗКА ДОСТАВОК =====
                 function loadDeliveries() {
                     var deliveriesDiv = document.getElementById('deliveries');
                     if (!deliveriesDiv) return;
@@ -170,7 +168,6 @@
                     });
                 }
 
-                // ===== ПОДТВЕРЖДЕНИЕ ДОСТАВКИ =====
                 function confirmDelivery(id) {
                     if (!confirm('Подтвердить доставку?')) return;
 
@@ -208,7 +205,6 @@
                     });
                 }
 
-                // ===== ИНИЦИАЛИЗАЦИЯ =====
                 updateNavigation();
                 loadDeliveries();
     </script>

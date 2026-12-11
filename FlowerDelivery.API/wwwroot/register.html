@@ -93,15 +93,6 @@
 
         <form id="registerForm">
             <div class="form-group">
-                <label>Тип аккаунта *</label>
-                <div class="role-selector">
-                    <button type="button" class="role-btn active" data-role="Client">Клиент</button>
-                    <button type="button" class="role-btn" data-role="Courier">Курьер</button>
-                </div>
-                <input type="hidden" id="role" value="Client">
-            </div>
-
-            <div class="form-group">
                 <label for="lastName">Фамилия *</label>
                 <input type="text" id="lastName" placeholder="Фамилия" required>
             </div>
@@ -154,34 +145,10 @@
     <script>
                 // @ts-nocheck
 
-                // Если пользователь уже авторизован — редирект на главную
                 if (localStorage.getItem('jwtToken')) {
                     window.location.href = 'index.html';
                 }
 
-                // Переключение роли
-                var roleBtns = document.querySelectorAll('.role-btn');
-                var roleInput = document.getElementById('role');
-                var addressGroup = document.getElementById('addressGroup');
-
-                for (var i = 0; i < roleBtns.length; i++) {
-                    roleBtns[i].addEventListener('click', function(e) {
-                        for (var j = 0; j < roleBtns.length; j++) {
-                            roleBtns[j].classList.remove('active');
-                        }
-                        e.target.classList.add('active');
-                        roleInput.value = e.target.getAttribute('data-role');
-
-                        // Адрес нужен только клиенту
-                        if (e.target.getAttribute('data-role') === 'Client') {
-                            addressGroup.style.display = 'block';
-                        } else {
-                            addressGroup.style.display = 'none';
-                        }
-                    });
-                }
-
-                // Обработка формы
                 document.getElementById('registerForm').addEventListener('submit', function(e) {
                     e.preventDefault();
                     var msgDiv = document.getElementById('message');
@@ -191,13 +158,11 @@
                     var password = document.getElementById('password').value;
                     var confirmPassword = document.getElementById('confirmPassword').value;
 
-                    // Проверка совпадения паролей
                     if (password !== confirmPassword) {
                         msgDiv.innerHTML = '<div class="error">Пароли не совпадают</div>';
                         return;
                     }
 
-                    // Формирование данных
                     var formData = {
                         lastName: document.getElementById('lastName').value,
                         firstName: document.getElementById('firstName').value,
@@ -205,13 +170,9 @@
                         email: document.getElementById('email').value,
                         phone: document.getElementById('phone').value,
                         password: password,
-                        role: roleInput.value
+                        role: "Client",
+                        defaultAddress: document.getElementById('defaultAddress').value || ''
                     };
-
-                    // Адрес только для клиента
-                    if (roleInput.value === 'Client') {
-                        formData.defaultAddress = document.getElementById('defaultAddress').value || '';
-                    }
 
                     fetch('/api/Auth/register', {
                         method: 'POST',
@@ -238,7 +199,6 @@
                             return;
                         }
 
-                        // Успешная регистрация — сохраняем данные и входим
                         localStorage.setItem('jwtToken', data.token);
                         localStorage.setItem('userId', data.userId);
                         localStorage.setItem('userRole', data.role);
@@ -246,8 +206,6 @@
                         localStorage.setItem('userName', data.fullName);
 
                         msgDiv.innerHTML = '<div class="success">Регистрация успешна! Перенаправление...</div>';
-
-                        // Перенаправление через 1 секунду
                         setTimeout(function() {
                             window.location.href = 'index.html';
                         }, 1000);

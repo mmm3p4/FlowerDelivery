@@ -12,6 +12,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Order> Orders { get; set; }
     public DbSet<OrderItem> OrderItems { get; set; }
     public DbSet<Delivery> Deliveries { get; set; }
+    public DbSet<Admin> Admins { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -22,7 +23,7 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
             .HasValue<User>("User")
             .HasValue<Client>("Client")
             .HasValue<Courier>("Courier")
-            .HasValue<User>("Admin");
+            .HasValue<Admin>("Admin");
 
         modelBuilder.Entity<Order>()
             .HasOne(o => o.Client)

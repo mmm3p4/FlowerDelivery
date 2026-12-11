@@ -24,7 +24,7 @@ public class RegisterDto
     public string Password { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Роль обязательна")]
-    [RegularExpression("^(Client|Courier|Admin)$", ErrorMessage = "Роль должна быть Client или Courier")]
+    [RegularExpression("^(Client|Courier)$", ErrorMessage = "Роль должна быть Client или Courier")]
     public string Role { get; set; } = "Client";
 
     [StringLength(20)]

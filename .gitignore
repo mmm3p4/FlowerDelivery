@@ -21,3 +21,8 @@ Thumbs.db
 *.bak
 *.tmp
 tests/FlowerDelivery.Tests/appsettings.test.json
+
+appsettings.json
+appsettings.*.json
+
+.idea/

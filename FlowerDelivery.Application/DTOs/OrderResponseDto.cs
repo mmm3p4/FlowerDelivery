@@ -9,6 +9,7 @@ public class OrderResponseDto
     public string RecipientName { get; set; } = string.Empty;
     public string RecipientPhone { get; set; } = string.Empty;
     public int ClientId { get; set; }
+    public string ClientFullName { get; set; } = string.Empty;
     public List<OrderItemResponseDto> Items { get; set; } = new();
     public DeliveryResponseDto? Delivery { get; set; }
 }

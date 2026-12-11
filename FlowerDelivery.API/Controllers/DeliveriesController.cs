@@ -1,4 +1,5 @@
-﻿using FlowerDelivery.Domain.Entities;
+﻿
+using FlowerDelivery.Domain.Entities;
 using FlowerDelivery.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,13 +10,14 @@ namespace FlowerDelivery.API.Controllers;
 
 [ApiController]
 [Route("api/[controller]")]
-[Authorize] // Все методы требуют авторизации
+[Authorize]
 public class DeliveriesController(ApplicationDbContext context) : ControllerBase
 {
     private readonly ApplicationDbContext _context = context;
 
-    // Вспомогательные методы для проверки прав
-    private int GetCurrentUserId() => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+    private int GetCurrentUserId() =>
+        int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "0");
+
     private bool IsAdmin() => User.IsInRole("Admin");
 
     [HttpGet]
@@ -30,7 +32,6 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
         return Ok(deliveries);
     }
 
-    // Курьер запрашивает ТОЛЬКО свои доставки (ID берется из токена, а не из URL)
     [HttpGet("my")]
     [Authorize(Roles = "Courier")]
     public async Task<ActionResult<List<Delivery>>> GetMyDeliveries()
@@ -59,10 +60,10 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
             return NotFound(new { message = "Доставка не найдена" });
         }
 
-        // Проверка прав: Админ видит всё, остальные — только если они курьер этой доставки или клиент этого заказа
         if (!IsAdmin())
         {
             var userId = GetCurrentUserId();
+
             bool isAssignedCourier = delivery.CourierId == userId;
             bool isOrderClient = delivery.Order?.ClientId == userId;
 
@@ -77,7 +78,9 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
 
     [HttpPut("{id}/assign-courier")]
     [Authorize(Roles = "Admin")]
-    public async Task<IActionResult> AssignCourier(int id, [FromBody] AssignCourierDto dto)
+    public async Task<IActionResult> AssignCourier(
+        int id,
+        [FromBody] AssignCourierDto dto)
     {
         var delivery = await _context.Deliveries
             .Include(d => d.Order)
@@ -88,7 +91,25 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
             return NotFound(new { message = "Доставка не найдена" });
         }
 
+        if (delivery.Order == null ||
+            delivery.Order.Status != OrderStatus.ReadyForDelivery)
+        {
+            return BadRequest(new
+            {
+                message = "Курьера можно назначить только на подготовленный к доставке заказ"
+            });
+        }
+
+        if (delivery.CourierId.HasValue)
+        {
+            return BadRequest(new
+            {
+                message = "На эту доставку уже назначен курьер"
+            });
+        }
+
         var courier = await _context.Couriers.FindAsync(dto.CourierId);
+
         if (courier == null)
         {
             return BadRequest(new { message = "Курьер не найден" });
@@ -96,16 +117,15 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
 
         if (courier.Status != CourierStatus.Free)
         {
-            return BadRequest(new { message = "Курьер уже занят другой доставкой" });
+            return BadRequest(new
+            {
+                message = "Курьер уже занят другой доставкой"
+            });
         }
 
         delivery.CourierId = dto.CourierId;
         courier.Status = CourierStatus.Busy;
-
-        if (delivery.Order != null)
-        {
-            delivery.Order.Status = OrderStatus.InDelivery;
-        }
+        delivery.Order.Status = OrderStatus.InDelivery;
 
         await _context.SaveChangesAsync();
 
@@ -126,16 +146,21 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
             return NotFound(new { message = "Доставка не найдена" });
         }
 
-        // Курьер может подтвердить ТОЛЬКО свою доставку
         if (delivery.CourierId != GetCurrentUserId())
         {
             return Forbid();
         }
 
-        if (delivery.Order != null)
+        if (delivery.Order == null ||
+            delivery.Order.Status != OrderStatus.InDelivery)
         {
-            delivery.Order.Status = OrderStatus.Delivered;
+            return BadRequest(new
+            {
+                message = "Подтвердить можно только заказ, находящийся в доставке"
+            });
         }
+
+        delivery.Order.Status = OrderStatus.Delivered;
 
         if (delivery.Courier != null)
         {
@@ -161,16 +186,21 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
             return NotFound(new { message = "Доставка не найдена" });
         }
 
-        // Курьер может вернуть ТОЛЬКО свою доставку
         if (!IsAdmin() && delivery.CourierId != GetCurrentUserId())
         {
             return Forbid();
         }
 
-        if (delivery.Order != null)
+        if (delivery.Order == null ||
+            delivery.Order.Status != OrderStatus.InDelivery)
         {
-            delivery.Order.Status = OrderStatus.Returned;
+            return BadRequest(new
+            {
+                message = "Вернуть можно только заказ, находящийся в доставке"
+            });
         }
+
+        delivery.Order.Status = OrderStatus.Returned;
 
         if (delivery.Courier != null)
         {
@@ -182,12 +212,14 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
         return Ok(new { message = "Заказ возвращён" });
     }
 
+
     [HttpDelete("{id}")]
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> DeleteDelivery(int id)
     {
         var delivery = await _context.Deliveries
             .Include(d => d.Order)
+            .Include(d => d.Courier)
             .FirstOrDefaultAsync(d => d.Id == id);
 
         if (delivery == null)
@@ -199,17 +231,36 @@ public class DeliveriesController(ApplicationDbContext context) : ControllerBase
             (delivery.Order.Status == OrderStatus.InDelivery ||
              delivery.Order.Status == OrderStatus.Delivered))
         {
-            return BadRequest(new { message = "Нельзя удалить доставку, если заказ уже в пути или доставлен" });
+            return BadRequest(new
+            {
+                message = "Нельзя удалить доставку, если заказ уже в пути или доставлен"
+            });
+        }
+
+        if (delivery.Courier != null)
+        {
+            bool hasOtherActiveDelivery = await _context.Deliveries
+                .AnyAsync(d =>
+                    d.Id != id &&
+                    d.CourierId == delivery.CourierId &&
+                    d.Order.Status == OrderStatus.InDelivery);
+
+
+            if (!hasOtherActiveDelivery)
+            {
+                delivery.Courier.Status = CourierStatus.Free;
+            }
         }
 
         _context.Deliveries.Remove(delivery);
+
         await _context.SaveChangesAsync();
 
         return NoContent();
     }
+
 }
 
-// DTO можно оставить здесь или перенести в папку FlowerDelivery.Application.DTOs
 public class AssignCourierDto
 {
     public int CourierId { get; set; }

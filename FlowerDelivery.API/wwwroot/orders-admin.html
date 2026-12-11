@@ -1,0 +1,676 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Управление заказами — FlowerDelivery</title>
+    <link rel="stylesheet" href="flowerdelivery.css">
+
+    <style>
+        .filters {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: var(--fd-surface-soft);
+            border-radius: var(--fd-radius);
+        }
+
+        .filter-btn {
+            background: var(--fd-surface);
+            border: 1px solid var(--fd-border);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--fd-muted);
+            transition: all 0.2s ease;
+        }
+
+            .filter-btn:hover {
+                border-color: var(--fd-pink);
+                color: var(--fd-pink-dark);
+            }
+
+            .filter-btn.active {
+                background: var(--fd-pink);
+                color: white;
+                border-color: var(--fd-pink);
+            }
+
+        .order-card {
+            background: var(--fd-surface);
+            border: 1px solid var(--fd-border);
+            border-radius: var(--fd-radius);
+            padding: 22px;
+            margin-bottom: 16px;
+            box-shadow: var(--fd-shadow);
+            border-left: 4px solid var(--fd-pink);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+            .order-card:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 12px 32px rgba(92,63,63,.09);
+            }
+
+        .order-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .order-id {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--fd-text);
+        }
+
+        .order-date {
+            color: var(--fd-muted);
+            font-size: 14px;
+            margin-top: 5px;
+        }
+
+        .status-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .status-created {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-paid {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+
+        .status-readyfordelivery {
+            background: var(--fd-pink-light);
+            color: var(--fd-pink-dark);
+        }
+
+        .status-indelivery {
+            background: #cce5ff;
+            color: #004085;
+        }
+
+        .status-delivered {
+            background: #d4edda;
+            color: var(--fd-success);
+        }
+
+        .status-cancelled,
+        .status-returned {
+            background: #f8d7da;
+            color: var(--fd-danger);
+        }
+
+        .order-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .info-item {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+        }
+
+        .info-label {
+            font-size: 12px;
+            color: var(--fd-muted);
+            text-transform: uppercase;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+
+        .info-value {
+            font-size: 15px;
+            color: var(--fd-text);
+            font-weight: 500;
+            overflow-wrap: anywhere;
+        }
+
+        .order-items {
+            background: var(--fd-surface-soft);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+
+            .order-items h4 {
+                margin-bottom: 10px;
+                color: var(--fd-text);
+                font-size: 14px;
+                font-weight: 600;
+            }
+
+        .item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--fd-border);
+        }
+
+            .item:last-child {
+                border-bottom: none;
+            }
+
+        .item-name {
+            color: var(--fd-text);
+            font-weight: 600;
+        }
+
+        .item-details {
+            color: var(--fd-muted);
+            font-size: 14px;
+            text-align: right;
+        }
+
+        .order-total {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 15px;
+            border-top: 2px solid var(--fd-border);
+        }
+
+        .total-label {
+            font-size: 16px;
+            color: var(--fd-muted);
+        }
+
+        .total-amount {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--fd-pink-dark);
+        }
+
+        .order-actions {
+            margin-top: 18px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn-prepare {
+            background: var(--fd-pink);
+            color: white;
+        }
+
+            .btn-prepare:hover {
+                background: var(--fd-pink-dark);
+            }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            background: var(--fd-surface);
+            border-radius: var(--fd-radius);
+            border: 1px solid var(--fd-border);
+        }
+
+            .empty-state h2 {
+                color: var(--fd-text);
+                margin-bottom: 15px;
+            }
+
+            .empty-state p {
+                color: var(--fd-muted);
+            }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--fd-muted);
+        }
+
+        @media (max-width: 768px) {
+            .order-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .order-info {
+                grid-template-columns: 1fr;
+            }
+
+            .filters {
+                flex-direction: column;
+            }
+
+            .filter-btn {
+                width: 100%;
+            }
+
+            .item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }
+
+            .item-details {
+                text-align: left;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="container">
+            <h1>🌸 FlowerDelivery</h1>
+            <nav>
+                <a href="index.html" class="nav-link">Главная</a>
+                <a href="catalog.html" class="nav-link">Каталог</a>
+                <a href="orders-admin.html" class="nav-link">Управление заказами</a>
+
+                <div class="user-info">
+                    <span class="user-name" id="userName"></span>
+                    <span class="user-role">Администратор</span>
+                    <button class="btn-logout" onclick="logout()">Выйти</button>
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <h2>Управление заказами</h2>
+        <p style="color: var(--fd-muted); margin-bottom: 20px;">
+            Просмотр заказов клиентов и управление их подготовкой к доставке.
+        </p>
+
+        <div id="error"></div>
+
+        <div class="filters" id="filters" style="display: none;">
+            <button class="filter-btn active" data-status="all">Все</button>
+            <button class="filter-btn" data-status="Created">Создан</button>
+            <button class="filter-btn" data-status="Paid">Оплачен</button>
+            <button class="filter-btn" data-status="ReadyForDelivery">Готов к доставке</button>
+            <button class="filter-btn" data-status="InDelivery">В доставке</button>
+            <button class="filter-btn" data-status="Delivered">Доставлен</button>
+            <button class="filter-btn" data-status="Cancelled">Отменён</button>
+            <button class="filter-btn" data-status="Returned">Возвращён</button>
+        </div>
+
+        <div id="ordersContainer">
+            <div class="loading">Загрузка заказов...</div>
+        </div>
+
+    </div>
+
+    <script>
+
+            var token = localStorage.getItem('jwtToken');
+            var userRole = localStorage.getItem('userRole');
+            var userName = localStorage.getItem('userName');
+
+            if (!token || userRole !== 'Admin') {
+                window.location.href = 'login.html';
+            }
+
+            document.getElementById('userName').textContent = userName || '';
+
+            function logout() {
+                localStorage.clear();
+                window.location.href = 'login.html';
+            }
+
+
+            function getValue(obj, camel, pascal) {
+                return obj ? (obj[camel] ?? obj[pascal] ?? '') : '';
+            }
+
+            function getStatusText(status) {
+                var statuses = {
+                    Created: 'Создан',
+                    Paid: 'Оплачен',
+                    ReadyForDelivery: 'Готов к доставке',
+                    InDelivery: 'В доставке',
+                    Delivered: 'Доставлен',
+                    Cancelled: 'Отменён',
+                    Returned: 'Возвращён'
+                };
+
+                return statuses[status] || status || 'Неизвестен';
+            }
+
+            function getDelivery(order) {
+                return getValue(order, 'delivery', 'Delivery') || {};
+            }
+            function getBouquetName(item) {
+                var bouquet = getValue(item, 'bouquet', 'Bouquet') || {};
+
+                return getValue(item, 'bouquetName', 'BouquetName') ||
+                    getValue(bouquet, 'name', 'Name') ||
+                    'Название не передано';
+            }
+
+            function getClientData(order) {
+                var client = getValue(order, 'client', 'Client') || {};
+
+                var clientId = getValue(order, 'clientId', 'ClientId') ||
+                    getValue(client, 'id', 'Id') ||
+                    'Не указан';
+
+                var clientName = getValue(order, 'clientName', 'ClientName') ||
+                    getValue(order, 'clientFullName', 'ClientFullName') ||
+                    getValue(client, 'fullName', 'FullName') ||
+                    getValue(client, 'name', 'Name');
+
+                if (!clientName) {
+                    var firstName = getValue(client, 'firstName', 'FirstName');
+                    var lastName = getValue(client, 'lastName', 'LastName');
+                    var middleName = getValue(client, 'middleName', 'MiddleName') ||
+                        getValue(client, 'patronymic', 'Patronymic');
+
+                    clientName = [lastName, firstName, middleName]
+                        .filter(Boolean)
+                        .join(' ');
+                }
+
+                return {
+                    id: clientId,
+                    name: clientName || 'ФИО не передано API'
+                };
+            }
+            function formatDate(value) {
+                if (!value) return 'Не указано';
+
+                var date = new Date(value);
+
+                if (isNaN(date.getTime())) return 'Не указано';
+
+                return date.toLocaleString('ru-RU', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
+
+
+            var allOrders = [];
+            var currentFilter = 'all';
+
+            function loadOrders() {
+                fetch('/api/Orders', {
+                    headers: {
+                        'Authorization': 'Bearer ' + token
+                    }
+                })
+                .then(function(response) {
+                    if (response.status === 401 || response.status === 403) {
+                        localStorage.clear();
+                        window.location.href = 'login.html';
+                        return null;
+                    }
+
+                    if (!response.ok) {
+                        throw new Error('Не удалось загрузить заказы.');
+                    }
+
+                    return response.json();
+                })
+                .then(function(data) {
+                    if (data === null) return;
+
+                    allOrders = Array.isArray(data) ? data : [];
+
+                    document.getElementById('filters').style.display = 'flex';
+
+                    renderOrders();
+                })
+                .catch(function(error) {
+                    showError(error.message);
+
+                    document.getElementById('ordersContainer').innerHTML = '';
+                });
+            }
+
+
+            function renderOrders() {
+                var container = document.getElementById('ordersContainer');
+
+                var filteredOrders = currentFilter === 'all'
+                    ? allOrders
+                    : allOrders.filter(function(order) {
+                        return getValue(order, 'status', 'Status') === currentFilter;
+                    });
+
+                if (filteredOrders.length === 0) {
+                    container.innerHTML =
+                        '<div class="empty-state">' +
+                            '<h2>Заказов нет</h2>' +
+                            '<p>В выбранной категории пока нет заказов.</p>' +
+                        '</div>';
+                    return;
+                }
+
+                var sortedOrders = filteredOrders.slice().sort(function(a, b) {
+                    return new Date(getValue(b, 'createdAt', 'CreatedAt') || 0) -
+                           new Date(getValue(a, 'createdAt', 'CreatedAt') || 0);
+                });
+
+                var html = '';
+
+                sortedOrders.forEach(function(order) {
+                    html += createOrderCard(order);
+                });
+
+                container.innerHTML = html;
+
+                document.querySelectorAll('.btn-prepare').forEach(function(button) {
+                    button.addEventListener('click', function() {
+                        prepareOrder(button.getAttribute('data-id'));
+                    });
+                });
+            }
+
+            function createOrderCard(order) {
+                var id = getValue(order, 'id', 'Id');
+                var status = getValue(order, 'status', 'Status');
+
+                var statusClass = 'status-' + String(status).toLowerCase();
+
+                var delivery = getDelivery(order);
+
+                var recipientName = getValue(order, 'recipientName', 'RecipientName') || '—';
+                var recipientPhone = getValue(order, 'recipientPhone', 'RecipientPhone') || '—';
+                var client = getClientData(order);
+
+                var address = getValue(delivery, 'address', 'Address') ||
+                              getValue(order, 'deliveryAddress', 'DeliveryAddress') ||
+                              'Не указан';
+
+                var deliveryTime = getValue(delivery, 'deliveryTime', 'DeliveryTime') ||
+                                   getValue(order, 'deliveryTime', 'DeliveryTime');
+
+                var createdAt = getValue(order, 'createdAt', 'CreatedAt');
+
+                var totalAmount = Number(
+                    getValue(order, 'totalAmount', 'TotalAmount') || 0
+                );
+
+
+                var items = getValue(order, 'items', 'Items') || [];
+
+                var itemsHtml = '<div class="order-items">' +
+                                    '<h4>Состав заказа:</h4>';
+
+                if (items.length > 0) {
+                    items.forEach(function(item) {
+                        var bouquetName = getBouquetName(item);
+
+                        var quantity = getValue(item, 'quantity', 'Quantity') || 0;
+                        var price = Number(getValue(item, 'price', 'Price') || 0);
+
+                        itemsHtml +=
+                            '<div class="item">' +
+                                '<span class="item-name">' + bouquetName + '</span>' +
+                                '<span class="item-details">' +
+                                    quantity + ' шт. — ' +
+                                    price.toLocaleString('ru-RU') + ' ₽' +
+                                '</span>' +
+                            '</div>';
+                    });
+                } else {
+                    itemsHtml += '<p>Информация о составе отсутствует.</p>';
+                }
+
+                itemsHtml += '</div>';
+
+
+                var actionsHtml = '';
+
+                if (status === 'Paid') {
+                    actionsHtml =
+                        '<div class="order-actions">' +
+                            '<button class="btn btn-prepare" data-id="' + id + '">' +
+                                'Подтвердить подготовку' +
+                            '</button>' +
+                        '</div>';
+                }
+
+                return '<div class="order-card">' +
+
+                    '<div class="order-header">' +
+                        '<div>' +
+                            '<div class="order-id">Заказ #' + id + '</div>' +
+                            '<div class="order-date">Создан: ' + formatDate(createdAt) + '</div>' +
+                        '</div>' +
+
+                        '<span class="status-badge ' + statusClass + '">' +
+                            getStatusText(status) +
+                        '</span>' +
+                    '</div>' +
+
+                    '<div class="order-info">' +
+                    '<div class="info-item">' +
+                    '<span class="info-label">Заказчик — ID</span>' +
+                    '<span class="info-value">' + client.id + '</span>' +
+                    '</div>' +
+
+                    '<div class="info-item">' +
+                    '<span class="info-label">ФИО заказчика</span>' +
+                    '<span class="info-value">' + client.name + '</span>' +
+                    '</div>' +
+
+                        '<div class="info-item">' +
+                            '<span class="info-label">Получатель</span>' +
+                            '<span class="info-value">' + recipientName + '</span>' +
+                        '</div>' +
+
+                        '<div class="info-item">' +
+                            '<span class="info-label">Телефон</span>' +
+                            '<span class="info-value">' + recipientPhone + '</span>' +
+                        '</div>' +
+
+                        '<div class="info-item">' +
+                            '<span class="info-label">Адрес доставки</span>' +
+                            '<span class="info-value">' + address + '</span>' +
+                        '</div>' +
+
+                        '<div class="info-item">' +
+                            '<span class="info-label">Дата и время доставки</span>' +
+                            '<span class="info-value">' + formatDate(deliveryTime) + '</span>' +
+                        '</div>' +
+
+                    '</div>' +
+
+                    itemsHtml +
+
+                    '<div class="order-total">' +
+                        '<span class="total-label">Итого:</span>' +
+                        '<span class="total-amount">' +
+                            totalAmount.toLocaleString('ru-RU') + ' ₽' +
+                        '</span>' +
+                    '</div>' +
+
+                    actionsHtml +
+
+                '</div>';
+            }
+
+
+            function prepareOrder(orderId) {
+                if (!confirm('Подтвердить подготовку заказа №' + orderId + '?')) {
+                    return;
+                }
+
+                fetch('/api/Orders/' + orderId + '/prepare', {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': 'Bearer ' + token
+                    }
+                })
+                .then(function(response) {
+                    if (response.status === 401 || response.status === 403) {
+                        throw new Error('Недостаточно прав для выполнения операции.');
+                    }
+
+                    if (!response.ok) {
+                        throw new Error('Не удалось подтвердить подготовку заказа.');
+                    }
+
+                    return response.text();
+                })
+                .then(function() {
+                    showSuccess('Заказ №' + orderId + ' подготовлен к доставке.');
+                    loadOrders();
+                })
+                .catch(function(error) {
+                    showError(error.message);
+                });
+            }
+
+
+            function showError(message) {
+                document.getElementById('error').innerHTML =
+                    '<div class="error">Ошибка: ' + message + '</div>';
+            }
+
+            function showSuccess(message) {
+                document.getElementById('error').innerHTML =
+                    '<div class="success">' + message + '</div>';
+            }
+
+            document.querySelectorAll('.filter-btn').forEach(function(button) {
+                button.addEventListener('click', function() {
+                    document.querySelectorAll('.filter-btn').forEach(function(btn) {
+                        btn.classList.remove('active');
+                    });
+
+                    button.classList.add('active');
+
+                    currentFilter = button.getAttribute('data-status');
+
+                    renderOrders();
+                });
+            });
+
+
+            loadOrders();
+
+    </script>
+
+</body>
+</html>

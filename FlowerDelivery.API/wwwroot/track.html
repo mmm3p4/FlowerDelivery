@@ -1,10 +1,12 @@
-﻿<!DOCTYPE html>
+﻿
+<!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Мои заказы — FlowerDelivery</title>
     <link rel="stylesheet" href="flowerdelivery.css">
+
     <style>
         .filters {
             display: flex;
@@ -108,11 +110,7 @@
             color: var(--fd-success);
         }
 
-        .status-cancelled {
-            background: #f8d7da;
-            color: var(--fd-danger);
-        }
-
+        .status-cancelled,
         .status-returned {
             background: #f8d7da;
             color: var(--fd-danger);
@@ -128,6 +126,7 @@
         .info-item {
             display: flex;
             flex-direction: column;
+            min-width: 0;
         }
 
         .info-label {
@@ -142,6 +141,7 @@
             font-size: 15px;
             color: var(--fd-text);
             font-weight: 500;
+            overflow-wrap: anywhere;
         }
 
         .order-items {
@@ -161,6 +161,8 @@
         .item {
             display: flex;
             justify-content: space-between;
+            align-items: center;
+            gap: 15px;
             padding: 8px 0;
             border-bottom: 1px solid var(--fd-border);
         }
@@ -171,11 +173,13 @@
 
         .item-name {
             color: var(--fd-text);
+            font-weight: 600;
         }
 
         .item-details {
             color: var(--fd-muted);
             font-size: 14px;
+            text-align: right;
         }
 
         .order-total {
@@ -209,7 +213,20 @@
             .btn-cancel:hover {
                 background: #a04e57;
             }
+        .btn-pay {
+            background: var(--fd-pink);
+            color: white;
+            margin-right: 10px;
+        }
 
+            .btn-pay:hover {
+                background: var(--fd-pink-dark);
+            }
+
+            .btn-pay:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
         .empty-state {
             text-align: center;
             padding: 60px 20px;
@@ -251,9 +268,20 @@
             .filter-btn {
                 width: 100%;
             }
+
+            .item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }
+
+            .item-details {
+                text-align: left;
+            }
         }
     </style>
 </head>
+
 <body>
     <header>
         <div class="container">
@@ -266,6 +294,7 @@
                 <a href="orders-admin.html" class="nav-link nav-admin">Управление заказами</a>
                 <a href="login.html" class="nav-link nav-login">Войти</a>
                 <a href="register.html" class="nav-link nav-login">Регистрация</a>
+
                 <div class="user-info nav-auth">
                     <span class="user-name" id="userName"></span>
                     <span class="user-role" id="userRole" style="display: none;"></span>
@@ -296,281 +325,518 @@
     </div>
 
     <script>
-                // @ts-nocheck
+            var token = localStorage.getItem('jwtToken');
+            var userRole = localStorage.getItem('userRole');
+            var userName = localStorage.getItem('userName');
 
-                // ===== ПЕРЕМЕННЫЕ =====
-                var token = localStorage.getItem('jwtToken');
-                var userRole = localStorage.getItem('userRole');
-                var userName = localStorage.getItem('userName');
+            if (!token || !userRole) {
+                window.location.href = 'login.html';
+            }
 
-                // ===== ПРОВЕРКА АВТОРИЗАЦИИ =====
-                if (!token || !userRole) {
-                    window.location.href = 'login.html';
-                }
+            function updateNavigation() {
+                var clientLinks = document.querySelectorAll('.nav-client');
+                var courierLinks = document.querySelectorAll('.nav-courier');
+                var adminLinks = document.querySelectorAll('.nav-admin');
+                var loginLinks = document.querySelectorAll('.nav-login');
+                var authElements = document.querySelectorAll('.nav-auth');
 
-                // ===== УМНАЯ НАВИГАЦИЯ ПО РОЛЯМ =====
-                function updateNavigation() {
-                    var clientLinks = document.querySelectorAll('.nav-client');
-                    var courierLinks = document.querySelectorAll('.nav-courier');
-                    var adminLinks = document.querySelectorAll('.nav-admin');
-                    var loginLinks = document.querySelectorAll('.nav-login');
-                    var authElements = document.querySelectorAll('.nav-auth');
-                    var userNameSpan = document.getElementById('userName');
-                    var userRoleSpan = document.getElementById('userRole');
+                var userNameSpan = document.getElementById('userName');
+                var userRoleSpan = document.getElementById('userRole');
 
-                    if (token && userRole) {
-                        loginLinks.forEach(function(el) { el.style.display = 'none'; });
-                        authElements.forEach(function(el) { el.style.display = 'flex'; });
+                if (token && userRole) {
+                    loginLinks.forEach(function(el) {
+                        el.style.display = 'none';
+                    });
 
-                        if (userNameSpan) { userNameSpan.textContent = userName || ''; }
+                    authElements.forEach(function(el) {
+                        el.style.display = 'flex';
+                    });
 
-                        if (userRoleSpan) {
-                            if (userRole === 'Admin' || userRole === 'Courier') {
-                                var roles = { 'Courier': 'Курьер', 'Admin': 'Администратор' };
-                                userRoleSpan.textContent = roles[userRole] || userRole;
-                                userRoleSpan.style.display = 'inline-block';
-                            } else {
-                                userRoleSpan.style.display = 'none';
-                            }
+                    if (userNameSpan) {
+                        userNameSpan.textContent = userName || '';
+                    }
+
+                    if (userRoleSpan) {
+                        if (userRole === 'Admin' || userRole === 'Courier') {
+                            var roles = {
+                                'Courier': 'Курьер',
+                                'Admin': 'Администратор'
+                            };
+
+                            userRoleSpan.textContent = roles[userRole] || userRole;
+                            userRoleSpan.style.display = 'inline-block';
+                        } else {
+                            userRoleSpan.style.display = 'none';
                         }
+                    }
 
-                        if (userRole === 'Client') {
-                            clientLinks.forEach(function(el) { el.style.display = 'inline-block'; });
-                            courierLinks.forEach(function(el) { el.style.display = 'none'; });
-                            adminLinks.forEach(function(el) { el.style.display = 'none'; });
-                        } else if (userRole === 'Courier') {
-                            clientLinks.forEach(function(el) { el.style.display = 'none'; });
-                            courierLinks.forEach(function(el) { el.style.display = 'inline-block'; });
-                            adminLinks.forEach(function(el) { el.style.display = 'none'; });
-                        } else if (userRole === 'Admin') {
-                            clientLinks.forEach(function(el) { el.style.display = 'none'; });
-                            courierLinks.forEach(function(el) { el.style.display = 'none'; });
-                            adminLinks.forEach(function(el) { el.style.display = 'inline-block'; });
-                        }
-                    } else {
-                        loginLinks.forEach(function(el) { el.style.display = 'inline-block'; });
-                        authElements.forEach(function(el) { el.style.display = 'none'; });
-                        clientLinks.forEach(function(el) { el.style.display = 'none'; });
+                    if (userRole === 'Client') {
+                        clientLinks.forEach(function(el) { el.style.display = 'inline-block'; });
                         courierLinks.forEach(function(el) { el.style.display = 'none'; });
                         adminLinks.forEach(function(el) { el.style.display = 'none'; });
-                        if (userNameSpan) { userNameSpan.textContent = ''; }
-                        if (userRoleSpan) { userRoleSpan.style.display = 'none'; }
+                    } else if (userRole === 'Courier') {
+                        clientLinks.forEach(function(el) { el.style.display = 'none'; });
+                        courierLinks.forEach(function(el) { el.style.display = 'inline-block'; });
+                        adminLinks.forEach(function(el) { el.style.display = 'none'; });
+                    } else if (userRole === 'Admin') {
+                        clientLinks.forEach(function(el) { el.style.display = 'none'; });
+                        courierLinks.forEach(function(el) { el.style.display = 'none'; });
+                        adminLinks.forEach(function(el) { el.style.display = 'inline-block'; });
                     }
+                } else {
+                    loginLinks.forEach(function(el) { el.style.display = 'inline-block'; });
+                    authElements.forEach(function(el) { el.style.display = 'none'; });
+                    clientLinks.forEach(function(el) { el.style.display = 'none'; });
+                    courierLinks.forEach(function(el) { el.style.display = 'none'; });
+                    adminLinks.forEach(function(el) { el.style.display = 'none'; });
+
+                    if (userNameSpan) userNameSpan.textContent = '';
+                    if (userRoleSpan) userRoleSpan.style.display = 'none';
+                }
+            }
+
+            function logout() {
+                localStorage.clear();
+                window.location.href = 'login.html';
+            }
+
+            function getDelivery(order) {
+                return order.delivery || order.Delivery || {};
+            }
+
+            function getDeliveryAddress(order) {
+                var delivery = getDelivery(order);
+
+                return delivery.address ||
+                       delivery.Address ||
+                       order.deliveryAddress ||
+                       order.DeliveryAddress ||
+                       'Не указан';
+            }
+
+            function formatDeliveryDateTime(order) {
+                var delivery = getDelivery(order);
+
+                var dateTime =
+                    delivery.deliveryTime ||
+                    delivery.DeliveryTime ||
+                    order.deliveryTime ||
+                    order.DeliveryTime;
+
+                if (!dateTime) {
+                    return 'Не указаны';
                 }
 
-                function logout() {
-                    localStorage.clear();
-                    window.location.href = 'login.html';
+                var date = new Date(dateTime);
+
+                if (isNaN(date.getTime())) {
+                    return 'Не указаны';
                 }
 
-                // ===== ЗАГРУЗКА ЗАКАЗОВ =====
-                var allOrders = [];
-                var currentFilter = 'all';
+                return date.toLocaleString('ru-RU', {
+                    day: '2-digit',
+                    month: '2-digit',
+                    year: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            }
 
-                function loadOrders() {
-                    fetch('/api/Orders', {
-                        headers: {
-                            'Authorization': 'Bearer ' + token
-                        }
-                    })
-                    .then(function(response) {
-                        if (response.status === 401) {
-                            localStorage.clear();
-                            window.location.href = 'login.html';
-                            return;
-                        }
+            function formatCreatedDate(value) {
+                if (!value) return '—';
 
-                        if (!response.ok) {
-                            throw new Error('Ошибка загрузки: ' + response.status);
-                        }
+                var date = new Date(value);
 
-                        var contentType = response.headers.get('content-type');
-                        if (contentType && contentType.includes('application/json')) {
-                            return response.text().then(function(text) {
-                                return text ? JSON.parse(text) : [];
-                            });
-                        }
-                        return [];
-                    })
-                    .then(function(data) {
-                        allOrders = data || [];
-                        renderOrders();
-                        var filtersDiv = document.getElementById('filters');
-                        if (filtersDiv) { filtersDiv.style.display = 'flex'; }
-                    })
-                    .catch(function(err) {
-                        var errorDiv = document.getElementById('error');
-                        if (errorDiv) {
-                            errorDiv.innerHTML = '<div class="error">Ошибка: ' + err.message + '. Убедитесь, что API запущен.</div>';
-                        }
-                        var ordersContainer = document.getElementById('ordersContainer');
-                        if (ordersContainer) { ordersContainer.innerHTML = ''; }
-                    });
-                }
+                if (isNaN(date.getTime())) return '—';
 
-                // ===== ОТОБРАЖЕНИЕ ЗАКАЗОВ =====
-                function renderOrders() {
-                    var container = document.getElementById('ordersContainer');
-                    if (!container) return;
+                return date.toLocaleString('ru-RU');
+            }
 
-                    var filteredOrders;
-                    if (currentFilter === 'all') {
-                        filteredOrders = allOrders;
-                    } else {
-                        filteredOrders = allOrders.filter(function(o) { return o.status === currentFilter; });
+            var allOrders = [];
+            var currentFilter = 'all';
+
+            function loadOrders() {
+                fetch('/api/Orders', {
+                    headers: {
+                        'Authorization': 'Bearer ' + token
+                    }
+                })
+                .then(function(response) {
+                    if (response.status === 401) {
+                        localStorage.clear();
+                        window.location.href = 'login.html';
+                        return null;
                     }
 
-                    if (filteredOrders.length === 0) {
-                        container.innerHTML =
-                            '<div class="empty-state">' +
-                                '<h2>У вас пока нет заказов</h2>' +
-                                '<p>Перейдите в каталог и выберите букеты, чтобы оформить первый заказ</p>' +
-                                '<a href="catalog.html" class="btn">Перейти в каталог</a>' +
-                            '</div>';
-                        return;
+                    if (!response.ok) {
+                        throw new Error('Ошибка загрузки: ' + response.status);
                     }
 
-                    var sortedOrders = filteredOrders.sort(function(a, b) {
-                        return new Date(b.createdAt) - new Date(a.createdAt);
-                    });
+                    var contentType = response.headers.get('content-type');
 
-                    var html = '<div class="orders-list">';
-                    for (var i = 0; i < sortedOrders.length; i++) {
-                        html += createOrderCard(sortedOrders[i]);
-                    }
-                    html += '</div>';
-                    container.innerHTML = html;
-
-                    var cancelButtons = document.querySelectorAll('.btn-cancel');
-                    for (var j = 0; j < cancelButtons.length; j++) {
-                        cancelButtons[j].addEventListener('click', function(e) {
-                            var orderId = e.target.getAttribute('data-order-id');
-                            cancelOrder(orderId);
+                    if (contentType && contentType.includes('application/json')) {
+                        return response.text().then(function(text) {
+                            return text ? JSON.parse(text) : [];
                         });
                     }
-                }
 
-                function createOrderCard(order) {
-                    var statusText = getStatusText(order.status);
-                    var statusClass = 'status-' + order.status.toLowerCase();
-                    var canCancel = (order.status === 'Created' || order.status === 'Paid');
-                    var createdDate = new Date(order.createdAt).toLocaleString('ru-RU');
+                    return [];
+                })
+                .then(function(data) {
+                    if (data === null) return;
 
-                    var itemsHtml = '';
-                    if (order.items && order.items.length > 0) {
-                        itemsHtml = '<div class="order-items"><h4>Состав заказа:</h4>';
-                        for (var i = 0; i < order.items.length; i++) {
-                            var item = order.items[i];
-                            itemsHtml += '<div class="item">' +
-                                '<span class="item-name">Букет #' + item.bouquetId + '</span>' +
-                                '<span class="item-details">' + item.quantity + ' шт. × ' + item.price.toLocaleString('ru-RU') + ' ₽</span>' +
-                            '</div>';
-                        }
-                        itemsHtml += '</div>';
+                    allOrders = Array.isArray(data) ? data : [];
+                    renderOrders();
+
+                    var filtersDiv = document.getElementById('filters');
+
+                    if (filtersDiv) {
+                        filtersDiv.style.display = 'flex';
+                    }
+                })
+                .catch(function(err) {
+                    var errorDiv = document.getElementById('error');
+
+                    if (errorDiv) {
+                        errorDiv.innerHTML =
+                            '<div class="error">Ошибка: ' + err.message +
+                            '. Убедитесь, что API запущен.</div>';
                     }
 
-                    var cancelHtml = '';
-                    if (canCancel) {
-                        cancelHtml = '<div class="order-actions">' +
-                            '<button class="btn btn-cancel" data-order-id="' + order.id + '">Отменить заказ</button>' +
+                    var ordersContainer = document.getElementById('ordersContainer');
+
+                    if (ordersContainer) {
+                        ordersContainer.innerHTML = '';
+                    }
+                });
+            }
+
+            function renderOrders() {
+                var container = document.getElementById('ordersContainer');
+                if (!container) return;
+
+                var filteredOrders;
+
+                if (currentFilter === 'all') {
+                    filteredOrders = allOrders;
+                } else {
+                    filteredOrders = allOrders.filter(function(o) {
+                        return o.status === currentFilter ||
+                               o.Status === currentFilter;
+                    });
+                }
+
+                if (filteredOrders.length === 0) {
+                    container.innerHTML =
+                        '<div class="empty-state">' +
+                            '<h2>У вас пока нет заказов</h2>' +
+                            '<p>Перейдите в каталог и выберите букеты, чтобы оформить первый заказ</p>' +
+                            '<a href="catalog.html" class="btn">Перейти в каталог</a>' +
                         '</div>';
+                    return;
+                }
+
+                var sortedOrders = filteredOrders.slice().sort(function(a, b) {
+                    return new Date(b.createdAt || b.CreatedAt) -
+                           new Date(a.createdAt || a.CreatedAt);
+                });
+
+                var html = '<div class="orders-list">';
+
+                for (var i = 0; i < sortedOrders.length; i++) {
+                    html += createOrderCard(sortedOrders[i]);
+                }
+
+                html += '</div>';
+                container.innerHTML = html;
+
+                var payButtons = document.querySelectorAll('.btn-pay');
+
+                for (var j = 0; j < payButtons.length; j++) {
+                    payButtons[j].addEventListener('click', function (e) {
+                        var orderId = e.currentTarget.getAttribute('data-order-id');
+                        payOrder(orderId);
+                    });
+                }
+
+                var cancelButtons = document.querySelectorAll('.btn-cancel');
+
+                for (var k = 0; k < cancelButtons.length; k++) {
+                    cancelButtons[k].addEventListener('click', function (e) {
+                        var orderId = e.currentTarget.getAttribute('data-order-id');
+                        cancelOrder(orderId);
+                    });
+                }
+            }
+
+            function createOrderCard(order) {
+                var status = order.status || order.Status || '';
+                var orderId = order.id || order.Id;
+                var statusText = getStatusText(status);
+                var statusClass = 'status-' + status.toLowerCase();
+
+                var canCancel = (
+                    status === 'Created' ||
+                    status === 'Paid' ||
+                    status === 'ReadyForDelivery'
+                );
+
+                var createdDate = formatCreatedDate(
+                    order.createdAt || order.CreatedAt
+                );
+
+                var recipientName =
+                    order.recipientName || order.RecipientName || '—';
+
+                var recipientPhone =
+                    order.recipientPhone || order.RecipientPhone || '—';
+
+                var totalAmount =
+                    Number(order.totalAmount ?? order.TotalAmount ?? 0);
+
+                var items = order.items || order.Items || [];
+                var itemsHtml = '';
+
+                if (items.length > 0) {
+                    itemsHtml = '<div class="order-items"><h4>Состав заказа:</h4>';
+
+                    for (var i = 0; i < items.length; i++) {
+                        var item = items[i];
+
+                        var bouquetName =
+                            item.bouquetName ||
+                            item.BouquetName ||
+                            'Букет #' + (item.bouquetId || item.BouquetId);
+
+                        var quantity = item.quantity ?? item.Quantity ?? 0;
+                        var price = Number(item.price ?? item.Price ?? 0);
+
+                        itemsHtml +=
+                            '<div class="item">' +
+                                '<span class="item-name">' +
+                                    bouquetName +
+                                '</span>' +
+                                '<span class="item-details">' +
+                                    quantity + ' шт. — ' +
+                                    price.toLocaleString('ru-RU') + ' ₽' +
+                                '</span>' +
+                            '</div>';
                     }
 
-                    return '<div class="order-card">' +
-                        '<div class="order-header">' +
-                            '<div>' +
-                                '<div class="order-id">Заказ #' + order.id + '</div>' +
-                                '<div class="order-date">Создан: ' + createdDate + '</div>' +
-                            '</div>' +
-                            '<span class="status-badge ' + statusClass + '">' + statusText + '</span>' +
-                        '</div>' +
-                        '<div class="order-info">' +
-                            '<div class="info-item"><span class="info-label">Получатель</span><span class="info-value">' + (order.recipientName || '—') + '</span></div>' +
-                            '<div class="info-item"><span class="info-label">Телефон</span><span class="info-value">' + (order.recipientPhone || '—') + '</span></div>' +
-                            '<div class="info-item"><span class="info-label">Адрес доставки</span><span class="info-value">' + (order.deliveryAddress || '—') + '</span></div>' +
-                            '<div class="info-item"><span class="info-label">Время доставки</span><span class="info-value">' + (order.deliveryTime ? new Date(order.deliveryTime).toLocaleString('ru-RU') : '—') + '</span></div>' +
-                        '</div>' +
-                        itemsHtml +
-                        '<div class="order-total">' +
-                            '<span class="total-label">Итого:</span>' +
-                            '<span class="total-amount">' + order.totalAmount.toLocaleString('ru-RU') + ' ₽</span>' +
-                        '</div>' +
-                        cancelHtml +
-                    '</div>';
+                    itemsHtml += '</div>';
                 }
 
-                function getStatusText(status) {
-                    var statusMap = {
-                        'Created': 'Создан',
-                        'Paid': 'Оплачен',
-                        'ReadyForDelivery': 'Готов к доставке',
-                        'InDelivery': 'В доставке',
-                        'Delivered': 'Доставлен',
-                        'Cancelled': 'Отменён',
-                        'Returned': 'Возвращён'
-                    };
-                    return statusMap[status] || status;
+                var deliveryAddress = getDeliveryAddress(order);
+                var deliveryDateTime = formatDeliveryDateTime(order);
+
+                var actionsHtml = '';
+
+                if (status === 'Created' && userRole === 'Client') {
+                    actionsHtml +=
+                        '<button class="btn btn-pay" data-order-id="' +
+                        orderId + '">' +
+                        'Оплатить' +
+                        '</button>';
                 }
 
-                // ===== ОТМЕНА ЗАКАЗА =====
-                function cancelOrder(orderId) {
-                    if (!confirm('Вы уверены, что хотите отменить этот заказ?')) return;
+                if (canCancel) {
+                    actionsHtml +=
+                        '<button class="btn btn-cancel" data-order-id="' +
+                        orderId + '">' +
+                        'Отменить заказ' +
+                        '</button>';
+                }
 
-                    fetch('/api/Orders/' + orderId + '/cancel', {
-                        method: 'PUT',
-                        headers: {
-                            'Authorization': 'Bearer ' + token
-                        }
-                    })
-                    .then(function(response) {
+                if (actionsHtml) {
+                    actionsHtml =
+                        '<div class="order-actions">' +
+                        actionsHtml +
+                        '</div>';
+                }
+
+                return '<div class="order-card">' +
+                    '<div class="order-header">' +
+                        '<div>' +
+                            '<div class="order-id">Заказ #' + orderId + '</div>' +
+                            '<div class="order-date">Создан: ' + createdDate + '</div>' +
+                        '</div>' +
+                        '<span class="status-badge ' + statusClass + '">' +
+                            statusText +
+                        '</span>' +
+                    '</div>' +
+
+                    '<div class="order-info">' +
+                        '<div class="info-item">' +
+                            '<span class="info-label">Получатель</span>' +
+                            '<span class="info-value">' + recipientName + '</span>' +
+                        '</div>' +
+
+                        '<div class="info-item">' +
+                            '<span class="info-label">Телефон</span>' +
+                            '<span class="info-value">' + recipientPhone + '</span>' +
+                        '</div>' +
+
+                        '<div class="info-item">' +
+                            '<span class="info-label">Адрес доставки</span>' +
+                            '<span class="info-value">' + deliveryAddress + '</span>' +
+                        '</div>' +
+
+                        '<div class="info-item">' +
+                            '<span class="info-label">Дата и время доставки</span>' +
+                            '<span class="info-value">' + deliveryDateTime + '</span>' +
+                        '</div>' +
+                    '</div>' +
+
+                    itemsHtml +
+
+                    '<div class="order-total">' +
+                        '<span class="total-label">Итого:</span>' +
+                        '<span class="total-amount">' +
+                            totalAmount.toLocaleString('ru-RU') + ' ₽' +
+                        '</span>' +
+                    '</div>' +
+
+                    actionsHtml +
+                '</div>';
+            }
+
+            function getStatusText(status) {
+                var statusMap = {
+                    'Created': 'Создан',
+                    'Paid': 'Оплачен',
+                    'ReadyForDelivery': 'Готов к доставке',
+                    'InDelivery': 'В доставке',
+                    'Delivered': 'Доставлен',
+                    'Cancelled': 'Отменён',
+                    'Returned': 'Возвращён'
+                };
+
+                return statusMap[status] || status;
+            }
+
+            function payOrder(orderId) {
+                if (!confirm('Оплатить заказ #' + orderId + '?')) {
+                    return;
+                }
+
+                fetch('/api/Orders/' + orderId + '/pay', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': 'Bearer ' + token
+                    }
+                })
+                    .then(function (response) {
                         if (response.status === 401) {
                             localStorage.clear();
                             window.location.href = 'login.html';
-                            return;
+                            return null;
                         }
 
                         if (!response.ok) {
-                            var contentType = response.headers.get('content-type');
-                            if (contentType && contentType.includes('application/json')) {
-                                return response.text().then(function(text) {
-                                    var data = text ? JSON.parse(text) : null;
-                                    throw new Error((data && data.message) || 'Ошибка отмены заказа');
-                                });
-                            }
-                            throw new Error('Ошибка отмены заказа');
+                            return response.text().then(function (text) {
+                                var message = 'Не удалось оплатить заказ';
+
+                                if (text) {
+                                    try {
+                                        var data = JSON.parse(text);
+                                        message = data.message || data.title || message;
+                                    } catch (e) {
+                                        message = text;
+                                    }
+                                }
+
+                                throw new Error(message);
+                            });
                         }
 
                         return response.text();
                     })
-                    .then(function() {
-                        alert('Заказ успешно отменён');
+                    .then(function (data) {
+                        if (data === null) return;
+
+                        alert('Заказ #' + orderId + ' успешно оплачен!');
+
+                        document.getElementById('error').innerHTML = '';
+
                         loadOrders();
                     })
-                    .catch(function(err) {
+                    .catch(function (err) {
                         var errorDiv = document.getElementById('error');
+
                         if (errorDiv) {
-                            errorDiv.innerHTML = '<div class="error">Ошибка: ' + err.message + '</div>';
+                            errorDiv.innerHTML =
+                                '<div class="error">Ошибка оплаты: ' +
+                                err.message + '</div>';
                         }
                     });
+            }
+            function cancelOrder(orderId) {
+                if (!confirm('Вы уверены, что хотите отменить этот заказ?')) {
+                    return;
                 }
 
-                // ===== ФИЛЬТРАЦИЯ =====
-                var filterButtons = document.querySelectorAll('.filter-btn');
-                for (var i = 0; i < filterButtons.length; i++) {
-                    filterButtons[i].addEventListener('click', function(e) {
-                        var allBtns = document.querySelectorAll('.filter-btn');
-                        for (var j = 0; j < allBtns.length; j++) {
-                            allBtns[j].classList.remove('active');
-                        }
-                        e.target.classList.add('active');
-                        currentFilter = e.target.getAttribute('data-status');
-                        renderOrders();
-                    });
-                }
+                fetch('/api/Orders/' + orderId, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': 'Bearer ' + token
+                    }
+                })
+                .then(function(response) {
+                    if (response.status === 401) {
+                        localStorage.clear();
+                        window.location.href = 'login.html';
+                        return null;
+                    }
 
-                // Инициализация при загрузке страницы
-                updateNavigation();
-                loadOrders();
+                    if (!response.ok) {
+                        return response.json().then(function(data) {
+                            throw new Error(
+                                data.message || data.title || 'Ошибка отмены заказа'
+                            );
+                        }).catch(function(err) {
+                            if (err.message) throw err;
+                            throw new Error('Ошибка отмены заказа');
+                        });
+                    }
+
+                    return response.json();
+                })
+                .then(function(data) {
+                    if (data === null) return;
+
+                    alert('Заказ успешно отменён');
+                    document.getElementById('error').innerHTML = '';
+                    loadOrders();
+                })
+                .catch(function(err) {
+                    var errorDiv = document.getElementById('error');
+
+                    if (errorDiv) {
+                        errorDiv.innerHTML =
+                            '<div class="error">Ошибка: ' + err.message + '</div>';
+                    }
+                });
+            }
+
+            var filterButtons = document.querySelectorAll('.filter-btn');
+
+            for (var i = 0; i < filterButtons.length; i++) {
+                filterButtons[i].addEventListener('click', function(e) {
+                    var allBtns = document.querySelectorAll('.filter-btn');
+
+                    for (var j = 0; j < allBtns.length; j++) {
+                        allBtns[j].classList.remove('active');
+                    }
+
+                    e.currentTarget.classList.add('active');
+                    currentFilter = e.currentTarget.getAttribute('data-status');
+
+                    renderOrders();
+                });
+            }
+
+            updateNavigation();
+            loadOrders();
     </script>
 </body>
 </html>

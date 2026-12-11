@@ -24,6 +24,10 @@ public class AuthController(ApplicationDbContext context, IConfiguration configu
     [AllowAnonymous]
     public async Task<ActionResult<AuthResponseDto>> Register([FromBody] RegisterDto dto)
     {
+        if (dto.Role != "Client")
+        {
+            return BadRequest(new { message = "Самостоятельная регистрация доступна только для клиентов" });
+        }
         var existingUser = await _context.Users.FirstOrDefaultAsync(u => u.Email == dto.Email);
         if (existingUser != null)
         {
@@ -32,34 +36,17 @@ public class AuthController(ApplicationDbContext context, IConfiguration configu
 
         string hashedPassword = BCrypt.Net.BCrypt.HashPassword(dto.Password);
 
-        User newUser;
-
-        if (dto.Role == "Client")
+        User newUser = new Client
         {
-            newUser = new Client
-            {
-                LastName = dto.LastName,
-                FirstName = dto.FirstName,
-                MiddleName = dto.MiddleName ?? string.Empty,
-                Email = dto.Email,
-                PasswordHash = hashedPassword,
-                Phone = dto.Phone ?? string.Empty,
-                DefaultAddress = dto.DefaultAddress ?? string.Empty
-            };
-        }
-        else 
-        {
-            newUser = new Courier
-            {
-                LastName = dto.LastName,
-                FirstName = dto.FirstName,
-                MiddleName = dto.MiddleName ?? string.Empty,
-                Email = dto.Email,
-                PasswordHash = hashedPassword,
-                Phone = dto.Phone ?? string.Empty,
-                Status = CourierStatus.Free
-            };
-        }
+            LastName = dto.LastName,
+            FirstName = dto.FirstName,
+            MiddleName = dto.MiddleName ?? string.Empty,
+            Email = dto.Email,
+            PasswordHash = hashedPassword,
+            Role = "Client",
+            Phone = dto.Phone ?? string.Empty,
+            DefaultAddress = dto.DefaultAddress ?? string.Empty
+        };
 
         _context.Users.Add(newUser);
         await _context.SaveChangesAsync();
@@ -101,22 +88,41 @@ public class AuthController(ApplicationDbContext context, IConfiguration configu
 
     private string GenerateJwtToken(User user)
     {
-        var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(
-            _configuration["Jwt:Key"] ?? "YourSuperSecretKey12345678901234567890"));
+        var jwtKey = _configuration["Jwt:Key"];
+        var issuer = _configuration["Jwt:Issuer"];
+        var audience = _configuration["Jwt:Audience"];
 
-        var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
+        if (string.IsNullOrWhiteSpace(jwtKey) ||
+            Encoding.UTF8.GetByteCount(jwtKey) < 32)
+        {
+            throw new InvalidOperationException("Некорректный JWT Key.");
+        }
+
+        if (string.IsNullOrWhiteSpace(issuer) ||
+            string.IsNullOrWhiteSpace(audience))
+        {
+            throw new InvalidOperationException(
+                "Не заданы Jwt:Issuer или Jwt:Audience.");
+        }
+
+        var securityKey = new SymmetricSecurityKey(
+            Encoding.UTF8.GetBytes(jwtKey));
+
+        var credentials = new SigningCredentials(
+            securityKey,
+            SecurityAlgorithms.HmacSha256);
 
         var claims = new[]
         {
-            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-            new Claim(ClaimTypes.Email, user.Email),
-            new Claim(ClaimTypes.Role, user.Role),
-            new Claim("FullName", $"{user.LastName} {user.FirstName}")
-        };
+        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+        new Claim(ClaimTypes.Email, user.Email),
+        new Claim(ClaimTypes.Role, user.Role),
+        new Claim("FullName", $"{user.LastName} {user.FirstName}")
+    };
 
         var token = new JwtSecurityToken(
-            issuer: _configuration["Jwt:Issuer"] ?? "FlowerDelivery",
-            audience: _configuration["Jwt:Audience"] ?? "FlowerDelivery",
+            issuer: issuer,
+            audience: audience,
             claims: claims,
             expires: DateTime.UtcNow.AddHours(24),
             signingCredentials: credentials
