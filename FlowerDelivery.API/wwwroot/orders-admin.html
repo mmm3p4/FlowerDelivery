@@ -220,6 +220,15 @@
                 background: var(--fd-pink-dark);
             }
 
+        .btn-cancel-order {
+            background: var(--fd-danger);
+            color: white;
+        }
+
+            .btn-cancel-order:hover {
+                opacity: 0.85;
+            }
+
         .courier-assignment {
             margin-top: 15px;
             padding: 15px;
@@ -554,6 +563,12 @@
                             );
                         });
                     });
+
+                    document.querySelectorAll('.btn-cancel-order').forEach(function(button) {
+                        button.addEventListener('click', function() {
+                            cancelOrder(button.getAttribute('data-id'));
+                        });
+                    });
                 }
 
                 function createOrderCard(order) {
@@ -625,11 +640,23 @@
 
                     var actionsHtml = '';
 
+                    if (status === 'Created') {
+                        actionsHtml =
+                            '<div class="order-actions">' +
+                                '<button class="btn btn-cancel-order" data-id="' + id + '">' +
+                                    'Отменить заказ' +
+                                '</button>' +
+                            '</div>';
+                    }
+
                     if (status === 'Paid') {
                         actionsHtml =
                             '<div class="order-actions">' +
                                 '<button class="btn btn-prepare" data-id="' + id + '">' +
                                     'Подтвердить подготовку' +
+                                '</button>' +
+                                '<button class="btn btn-cancel-order" data-id="' + id + '">' +
+                                    'Отменить заказ' +
                                 '</button>' +
                             '</div>';
                     }
@@ -642,6 +669,9 @@
                                     'data-order-id="' + id + '" ' +
                                     (deliveryId ? '' : 'disabled') + '>' +
                                     'Назначить курьера' +
+                                '</button>' +
+                                '<button class="btn btn-cancel-order" data-id="' + id + '">' +
+                                    'Отменить заказ' +
                                 '</button>' +
                             '</div>';
 
@@ -845,6 +875,49 @@
                             data.message || 'Курьер успешно назначен на заказ №' + orderId
                         );
 
+                        loadOrders();
+                    })
+                    .catch(function(error) {
+                        showError(error.message);
+                    });
+                }
+
+                function cancelOrder(orderId) {
+                    if (!confirm('Вы действительно хотите отменить заказ №' + orderId + '?')) {
+                        return;
+                    }
+
+                    fetch('/api/Orders/' + orderId, {
+                        method: 'DELETE',
+                        headers: {
+                            'Authorization': 'Bearer ' + token
+                        }
+                    })
+                    .then(function(response) {
+                        return response.text().then(function(text) {
+                            var data = {};
+
+                            if (text) {
+                                try {
+                                    data = JSON.parse(text);
+                                } catch (e) {
+                                    data = { message: text };
+                                }
+                            }
+
+                            if (!response.ok) {
+                                throw new Error(
+                                    data.message || data.title || 'Не удалось отменить заказ.'
+                                );
+                            }
+
+                            return data;
+                        });
+                    })
+                    .then(function(data) {
+                        showSuccess(
+                            data.message || 'Заказ №' + orderId + ' успешно отменён.'
+                        );
                         loadOrders();
                     })
                     .catch(function(error) {
